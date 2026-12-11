@@ -58,14 +58,19 @@ def test_label_passages_and_mitigations():
     assert all(p["role"] == "mitigation_option" for p in g)
 
 
-def test_capec_mitigations_enrich_g():
+def test_g_from_attack_mitigates_and_linked_capec():
     s = KB.select("DoS_attacks_Slowloris", False, ["Flow Duration"], TCP_WEB)
     pids = [m["pid"] for m in s.mitigations]
     assert "G-T1499.002-M1037" in pids, "ATT&CK mitigates"
     capec = [p for p in pids if "-CAPEC-" in p]
-    assert len(capec) >= 10 and "G-T1499.002-CAPEC-469-1" in capec
+    assert len(capec) == 10 and "G-T1499.002-CAPEC-469-1" in capec
     assert "waiting period" in KB.passages["G-T1499.002-CAPEC-469-1"]["text"]
     assert KB.passages["G-T1499.002-CAPEC-469-1"]["kind"] == "verbatim"
+    # moi G CAPEC thuoc mot muc CAPEC ma CAPEC tu lien ket toi technique (index.labels[..]["capec"])
+    linked = {(t, c) for v in KB.index["labels"].values() for t, cs in v["capec"].items() for c in cs}
+    for p in KB.passages.values():
+        if p["part"] == "G" and p["keys"]["source"] == "capec":
+            assert (p["keys"]["technique"], p["keys"]["mitigation"].split("#")[0]) in linked, p["pid"]
     # nhan dung chung technique -> cung danh sach ung vien (ghi nhan cho phan danh gia)
     assert pids == [m["pid"] for m in KB.select("DDOS_attack_LOIC_UDP", False, [], TCP_WEB).mitigations]
 
@@ -77,16 +82,15 @@ def test_two_technique_label_gets_both():
     assert {m["pid"].split("-")[1] for m in s.mitigations} <= {"T1204.002", "T1046"}
 
 
-def test_flagged_alert_hides_technique():
+def test_flagged_alert_background_of_precedent():
+    # ban v8: khi bat co khong co M / G, B la nen cua tien le gan nhat voi ID that (prompt cam gan cho alert)
     s = KB.select("DoS_attacks_Hulk", True, ["Fwd Seg Size Min"], TCP_WEB, contrast_features=["Flow Duration"])
     assert "M-DoS_attacks_Hulk" not in s.pids() and s.techniques == []
     assert all(p["role"] == "nearest_background" for p in s.passages if p["part"] == "B")
     assert "H1-Flow_Duration" in s.pids()
-    assert s.mitigations == []
-    shown = " ".join(f"{p['cite']} {p['title']} {p['text']}" for p in s.passages if p["part"] == "B")
-    assert "T1499" not in shown and "Service Exhaustion Flood" not in shown and "CAPEC" not in shown
-    b = [p["cite"] for p in s.passages if p["part"] == "B"]
-    assert b == [f"REF-MECH-{i}" for i in range(1, len(b) + 1)] and len(b) >= 2
+    assert s.mitigations == [] and not any(p["part"] == "G" for p in s.passages)
+    b = [p for p in s.passages if p["part"] == "B"]
+    assert len(b) >= 2 and all(p["cite"] == p["pid"] for p in b)
 
 
 def test_protocol_a_excludes_held_out_label():
@@ -112,7 +116,9 @@ def test_ae_features_have_generic_definitions():
     s = KB.select("Bot", False, ["ae_latent_3", "ae_latent_7", "ae_recon_error"], TCP_WEB)
     assert s.pids().count("H1-ae_latent") == 1 and "H1-ae_recon_error" in s.pids()
     assert "mean squared error" in KB.passages["H1-ae_recon_error"]["text"]
-    assert "latent (bottleneck) layer" in KB.passages["H1-ae_latent"]["text"]
+    assert "bottleneck (latent) output" in KB.passages["H1-ae_latent"]["text"]
+    for pid in ("H1-ae_latent", "H1-ae_recon_error"):
+        assert KB.passages[pid]["text"].startswith("Additional input feature of the Layer 1 model"), pid
 
 
 def test_contrast_latent_row_maps_to_latent_passage():
@@ -158,6 +164,45 @@ def test_udp_flow():
     s = KB.select("DDOS_attack_LOIC_UDP", False, ["Init Fwd Win Byts"], x)
     for pid in ("H2-PROTO-17", "H2-PORT-53", "H3-UDP", "H3-NOWIN", "H3-TIMEOUT", "B-T1499.002"):
         assert pid in s.pids(), pid
+
+
+def test_protocol_passage_only_for_extractor_values():
+    assert "H2-PROTO-0" not in KB.passages, "0 cua bo trich xuat khong phai so IANA 0 (HOPOPT)"
+    assert KB.index["protocol_iana_values"] == [6, 17]
+    s = KB.select("SQL_Injection", False, ["Fwd Seg Size Min"], dict(TCP_WEB, Protocol=0))
+    assert not any(p.startswith("H2-PROTO-") for p in s.pids()) and not s.missing
+    dn = KnowledgeBase(profile="cicids2018_corrected")
+    assert dn.index["profiles"]["cicids2018_corrected"]["protocol_iana_values"] == [1, 6, 17]
+    for proto, want in ((1, "H2-PROTO-1"), (6, "H2-PROTO-6"), (17, "H2-PROTO-17"), (0, None)):
+        pids = dn.select("DoS Hulk", False, ["Flow Duration"], {"Protocol": proto, "Dst Port": 80}).pids()
+        got = [p for p in pids if p.startswith("H2-PROTO-")]
+        assert got == ([want] if want else []), (proto, got)
+    t = KB.passages["H2-PROTO-17"]["text"]
+    assert t.startswith("IANA Protocol Numbers registry: decimal 17, keyword UDP"), t
+    assert len(KB.passages["H2-PROTO-17"]["support"]) == 1, "chi dong IANA, khong trich ma bo trich xuat"
+
+
+def test_analyst_mapping_states_source_only():
+    dn = KnowledgeBase(profile="cicids2018_corrected")
+    s = dn.select("Infiltration - Communication Victim Attacker", False, ["Flow Duration"], {"Protocol": 6, "Dst Port": 80})
+    m = [p for p in s.passages if p["part"] == "M"]
+    assert len(m) == 1 and m[0]["text"].endswith("Source of this mapping: analyst assignment."), m
+    kinds = [v["provenance_kind"] for v in dn.labels.values()]
+    assert kinds.count("analyst") == 1 and kinds.count("published") == len(kinds) - 1
+
+
+def test_profile_direction_and_payload_definitions_from_fork_code():
+    dn = KnowledgeBase(profile="cicids2018_corrected")
+    pids = dn.select("DoS Hulk", False, ["FWD Init Win Bytes"], {"Protocol": 6, "Dst Port": 80}).pids()
+    assert "H1-DN-DIRECTION" in pids and "H1-DIRECTION" not in pids, pids
+    assert "H1-DIRECTION" in KB.select("DoS_attacks_Hulk", False, ["Init Fwd Win Byts"], TCP_WEB).pids()
+    p = dn.passages
+    assert "keeps the earlier flow's source and destination" in p["H1-DN-DIRECTION"]["text"]
+    assert "first packet is backward" in p["H1-DN-FWD_Init_Win_Bytes"]["text"]
+    assert "not counting the flow's first packet" in p["H1-DN-Fwd_RST_Flags"]["text"]
+    for col in ("Total_Length_of_Fwd_Packet", "Fwd_Packet_Length_Max", "Packet_Length_Mean", "Average_Packet_Size",
+                "Fwd_Act_Data_Pkts", "Flow_Bytes_per_s"):
+        assert p[f"H1-DN-{col}"]["kind"] == "defined" and "payload" in p[f"H1-DN-{col}"]["text"], col
 
 
 def test_non_syn_tcp_first_packet_adds_winscale():

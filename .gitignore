@@ -2,6 +2,13 @@
 # needed for code review — only the code + small model checkpoints are kept.
 experiments/ml/binary_split_dataset_z_Infilteration/*.csv
 project_root/data/*.csv
+# Improved CSE-CIC-IDS2018 splits: parquet files stay local (pools are 368-461 MB);
+# README, manifest.json, data_report.json and folds.json are tracked.
+LAYER1/data/**/*.parquet
+# Layer 1 (improved) checkpoints and score caches
+LAYER1/artifacts_improved/
+LAYER1/data_temporal/**/*.parquet
+LAYER1/artifacts_temporal/
 
 # Python cache
 __pycache__/

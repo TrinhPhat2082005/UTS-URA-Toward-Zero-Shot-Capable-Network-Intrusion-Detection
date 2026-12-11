@@ -1,8 +1,9 @@
 """
 H2 — Giao thuc, cong, co TCP: dinh nghia chuan (IANA, IETF), khong lien quan toi dataset.
 
-  - H2-PROTO-6 / -17: dong dang ky IANA Protocol Numbers (rendered). Chi hai so nay vi CICFlowMeter-V3 chi ghi 6
-    (TCP) hoac 17 (UDP); con lai la gia tri mac dinh 0 (xem H3-NOTRANSPORT) — trich ma nguon trong support.
+  - H2-PROTO-<n>: dong dang ky IANA Protocol Numbers (rendered, chi thong tin cua registry). n = cac so ma bo trich
+    xuat ghi (protocol_iana_values: H1-Protocol 2018 trong model_features.yaml, extractors/*.yaml); trich dan ma nguon
+    nam o doan H1 cua cot Protocol, khong o day. Gia tri 0 cua bo trich xuat la "khong xac dinh", khong phai so IANA 0.
   - H2-PORT-<p>: MOI cong co dang ky ten dich vu trong IANA Service Name and Transport Protocol Port Number
     Registry (tcp/udp), ghep tu dong tu cac dong cua registry; khong co buoc chon loc.
   - H2-PORT-NOTE: cau nguyen van RFC 6335 sec. 9 (dang ky cong khong cho biet flow dung dich vu nao);
@@ -34,10 +35,6 @@ ECN_SETUP_QUOTE = ('We call a SYN packet with the ECE and CWR flags set an "ECN-
                    'packet with at least one of the ECE and CWR flags not set a "non-ECN-setup SYN packet".')
 PORT_NOTE_QUOTE = ("the fact that network traffic is flowing to or from an assigned port number does not mean that it "
                    "is \"good\" traffic, or even that it is used by the assigned service.")
-PROTOCOL_CODE = [
-    {"src": "cicflowmeter-src-2018", "locator": "PacketReader.java, TCP branch", "quote": "packetInfo.setProtocol(6);"},
-    {"src": "cicflowmeter-src-2018", "locator": "PacketReader.java, UDP branch", "quote": "packetInfo.setProtocol(17);"},
-]
 
 
 def _iana_rows(path):
@@ -77,17 +74,31 @@ def _port_passages():
     return out
 
 
+def protocol_values(ctx):
+    """Hop cac so giao thuc IANA ma cac bo trich xuat ghi (0 khong bao gio la so IANA o day)."""
+    vals = {v for e in ctx["model_features"] for v in e.get("protocol_iana_values", [])}
+    vals |= set(ctx["dn"].get("protocol_iana_values", []))
+    if 0 in vals:
+        raise ValueError("protocol_iana_values khong duoc chua 0 (gia tri mac dinh cua bo trich xuat, khong phai IANA 0)")
+    return sorted(vals)
+
+
 def build(ctx):
     out = []
     # --- giao thuc ------------------------------------------------------------------------------
+    want = {str(v) for v in protocol_values(ctx)}
     for row in _iana_rows(C.source_path("iana-protocols", "protocol-numbers-1.csv")):
-        if row and row[0] in ("6", "17"):
+        if row and row[0] in want:
             num, kw, name, ref = row[0], row[1], row[2], row[4]
-            out.append(C.passage(f"H2-PROTO-{num}", "H2", {"protocol": int(num)}, "rendered",
-                                 f"IP protocol number {num} is {kw} ({name}), specified in {ref.split(';')[0]}.",
+            want.discard(num)
+            text = (f"IANA Protocol Numbers registry: decimal {num}, keyword {kw}, protocol {name}"
+                    + (f", reference {ref}." if ref else "."))
+            out.append(C.passage(f"H2-PROTO-{num}", "H2", {"protocol": int(num)}, "rendered", text,
                                  title=f"Protocol {num} ({kw})",
                                  support=[{"src": "iana-protocols", "locator": f"protocol-numbers-1.csv, row {num}",
-                                           "quote": _row_quote(row[:5])}] + PROTOCOL_CODE))
+                                           "quote": _row_quote(row[:5])}]))
+    if want:
+        raise KeyError(f"so giao thuc {sorted(want)} khong co dong trong IANA protocol-numbers-1.csv")
     # --- cong -----------------------------------------------------------------------------------
     out += _port_passages()
     out.append(C.passage("H2-PORT-NOTE", "H2", {"port": "note"}, "verbatim", PORT_NOTE_QUOTE,

@@ -219,3 +219,21 @@
   license: "Research web page; short quotations for research use with citation"
   files:
     - {name: extended_doc.html, url: "https://downloads.distrinet-research.be/WTMC2021/extended_doc.html"}
+
+# Bo trich xuat cua ban CSE-CIC-IDS2018 da sua (Liu et al. 2022; DistriNet, KU Leuven): fork
+# GintsEngelen/CICFlowMeter. Header CSV cua ban sua (91 cot) khop FlowFeature.java tai 13a061520b (2022-10-20);
+# ma tinh feature giong het tu e3bb9ce18d (2022-07-25) toi 13a061520b. Suy luan tu du lieu + lich su git, tac gia
+# chua xac nhan commit nao sinh du lieu. Dung cho H1 cua profile cicids2018_corrected.
+- id: cicflowmeter-distrinet
+  tier: tool
+  title: "CICFlowMeter fixed by DistriNet (KU Leuven), Java source at 13a061520b: extractor of the corrected CSE-CIC-IDS2018 release"
+  version: "git 13a061520b862d605eea746c79ca4033b30d98fc (2022-10-20)"
+  license: "CICFlowMeter LICENSE.txt (MIT-style permission notice)"
+  files:
+    - {name: FlowFeature.java,   url: "https://raw.githubusercontent.com/GintsEngelen/CICFlowMeter/13a061520b862d605eea746c79ca4033b30d98fc/src/main/java/cic/cs/unb/ca/jnetpcap/FlowFeature.java"}
+    - {name: BasicFlow.java,     url: "https://raw.githubusercontent.com/GintsEngelen/CICFlowMeter/13a061520b862d605eea746c79ca4033b30d98fc/src/main/java/cic/cs/unb/ca/jnetpcap/BasicFlow.java"}
+    - {name: FlowGenerator.java, url: "https://raw.githubusercontent.com/GintsEngelen/CICFlowMeter/13a061520b862d605eea746c79ca4033b30d98fc/src/main/java/cic/cs/unb/ca/jnetpcap/FlowGenerator.java"}
+    - {name: PacketReader.java,  url: "https://raw.githubusercontent.com/GintsEngelen/CICFlowMeter/13a061520b862d605eea746c79ca4033b30d98fc/src/main/java/cic/cs/unb/ca/jnetpcap/PacketReader.java"}
+    - {name: ProtocolEnum.java,  url: "https://raw.githubusercontent.com/GintsEngelen/CICFlowMeter/13a061520b862d605eea746c79ca4033b30d98fc/src/main/java/cic/cs/unb/ca/jnetpcap/ProtocolEnum.java"}
+    - {name: BasicPacketInfo.java, url: "https://raw.githubusercontent.com/GintsEngelen/CICFlowMeter/13a061520b862d605eea746c79ca4033b30d98fc/src/main/java/cic/cs/unb/ca/jnetpcap/BasicPacketInfo.java"}
+    - {name: LICENSE.txt,        url: "https://raw.githubusercontent.com/GintsEngelen/CICFlowMeter/13a061520b862d605eea746c79ca4033b30d98fc/LICENSE.txt"}

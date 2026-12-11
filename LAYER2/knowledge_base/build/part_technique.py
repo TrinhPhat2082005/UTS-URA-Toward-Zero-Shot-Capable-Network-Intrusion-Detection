@@ -35,6 +35,33 @@ def _mapping_text(label, row):
     return f"Reference label {label} is mapped by Borisenko et al. (2022), Table II, to " + "; and to ".join(parts) + "."
 
 
+def adapter_technique_ids(adapter):
+    """{nhan cua adapter: [technique ID KB dung]} (mapping/adapters/<id>.yaml)."""
+    return {lab: [e["sub_technique"] or e["technique"] for e in row["entries"]] for lab, row in adapter["labels"].items()}
+
+
+SOURCE_NAME = {"borisenko-2022": "Borisenko et al. (2022)"}
+KIND_TEXT = {"published": "Source of this mapping: {name}, {locator}.",
+             "emulation": "Source of this mapping: attack emulation of the technique ({locator}).",
+             "analyst": "Source of this mapping: analyst assignment."}
+
+
+def _adapter_text(label, row):
+    parts = []
+    for e in row["entries"]:
+        s = f"tactic {mitre.tactic_name(e['tactic'])} ({e['tactic']}), technique {mitre.technique(e['technique'])['name']} ({e['technique']})"
+        if e["sub_technique"]:
+            s += f", sub-technique {mitre.technique(e['sub_technique'])['name']} ({e['sub_technique']})"
+        parts.append(s)
+    pv = row["provenance"]
+    tail = KIND_TEXT[pv["kind"]].format(name=SOURCE_NAME.get(pv.get("src"), pv.get("src")), locator=pv.get("locator", ""))
+    return f"Reference label {label} is mapped to " + "; and to ".join(parts) + ". " + tail
+
+
+def adapter_pid(adapter_id, label):
+    return f"M-{adapter_id}-{C.pid_safe(label)}"
+
+
 def build(ctx):
     table = ctx["mapping"]
     out = []
@@ -42,8 +69,16 @@ def build(ctx):
     for label, row in table["labels"].items():
         out.append(C.passage(f"M-{label}", "M", {"label": label}, "rendered", _mapping_text(label, row),
                              title=f"ATT&CK mapping of {label}", support=[row["row"]]))
-    # --- B: theo technique --------------------------------------------------------------------------
-    tids = sorted({t for ts in technique_ids(table).values() for t in ts})
+    # --- M cua moi adapter (nhan cua mot trien khai -> technique, kem nguon goc) ------------------------
+    for ad in ctx.get("adapters", {}).values():
+        for label, row in ad["labels"].items():
+            pv = row["provenance"]
+            support = [{k: pv[k] for k in ("src", "locator", "quote") if k in pv}]
+            out.append(C.passage(adapter_pid(ad["id"], label), "M", {"label": label, "adapter": ad["id"]}, "rendered",
+                                 _adapter_text(label, row), title=f"ATT&CK mapping of {label}", support=support))
+    # --- B: theo technique (hop cua Table II va moi adapter) -------------------------------------------
+    tids = sorted({t for ts in technique_ids(table).values() for t in ts}
+                  | {t for ad in ctx.get("adapters", {}).values() for ts in adapter_technique_ids(ad).values() for t in ts})
     for tid in tids:
         t = mitre.technique(tid)
         out.append(C.passage(f"B-{tid}", "B", {"technique": tid}, "verbatim", t["description"],

@@ -114,6 +114,7 @@ def run_sample(row, eb, vlm, out_root, kb_mode=None, kb_parts=None):
             ev_json = {**ev, "images": [os.path.relpath(p, d).replace("\\", "/") for p in ev["images"]]}
             _write(os.path.join(d, "evidence", "evidence.json"), ev_json)
             _write(os.path.join(d, "evidence", "top5.json"), ev["top_features"] + ev["x_facts"])
+            _write(os.path.join(d, "evidence", "flow_record.json"), ev.get("flow_record", []))
 
             with t("prompt"):
                 pr = prompts.build_report_prompt(ev, kb_mode=kb_mode, kb_parts=kb_parts)
@@ -129,25 +130,31 @@ def run_sample(row, eb, vlm, out_root, kb_mode=None, kb_parts=None):
                 with t("parse"):
                     parsed = prompts.parse_report(raw, pr["allowed_ids"])
                 cites, bad = parsed["citations"], set(parsed["unknown_citations"])
-                # technique hop le: technique Borisenko cua nhan + technique cha cua sub-technique (Table II ghi ca hai)
-                tech_ok = set(ev["kb"]["techniques"]) | {t.split(".")[0] for t in ev["kb"]["techniques"]}
+                # technique Borisenko cua nhan + technique cha cua sub-technique (Table II ghi ca hai); khi bat co la
+                # technique cua tien le (doan B-T... trong prompt), chi duoc neu de so sanh
+                techs = ev["kb"]["techniques"] or [p["pid"][2:] for p in ev["kb"]["passages"]
+                                                   if p["part"] == "B" and p["pid"].startswith("B-T")]
+                tech_kb = set(techs) | {t.split(".")[0] for t in techs}
+                tids = set(parsed["technique_ids"])
                 score = {
                     "n_citations": len(cites),
                     "n_unknown_citations": len(bad),
                     "citation_precision": (sum(c not in bad for c in cites) / len(cites)) if cites else None,
                     "citation_coverage": (parsed["n_cited_units"] / parsed["n_units"]) if parsed["n_units"] else None,
-                    "class_correct": parsed["attack_type"] == (prompts.UNKNOWN if look["flagged"]
-                                                               else rec["label_true"]),
-                    "technique_ok": (not parsed["mitre_ids"]) if look["flagged"]
-                    else (bool(parsed["mitre_ids"]) and set(parsed["mitre_ids"]) <= tech_ok),
-                    "mitigations_valid": all(c in pr["allowed_ids"] for c in parsed["mitigations_chosen"]),
+                    "all_sections": parsed["n_sections"] == prompts.N_SECTIONS and not parsed["extra_sections"],
+                    "n_mitigations": len(parsed["mitigations_chosen"]),
+                    # co tat: chi chon trong G cua alert; co bat: khong chon doan G nao
+                    "mitigations_valid": (not parsed["mitigations_chosen"]) if look["flagged"]
+                    else all(c in pr["allowed_ids"] for c in parsed["mitigations_chosen"]),
+                    # co tat: co neu va moi ma thuoc technique cua nhan; co bat (v8): ma nao duoc neu cung phai la
+                    # technique cua tien le (so sanh), khong bia ma khac. Viec gan cho alert do buoc cham noi dung kiem.
+                    "technique_consistent": (tids <= tech_kb) if look["flagged"] else (bool(tids) and tids <= tech_kb),
                 }
                 _write(os.path.join(d, "output", "report.md"), raw)
                 _write(os.path.join(d, "output", "report.json"),
                        {**parsed, "score": score, "confidence_logprob": conf})
-                rec.update({"attack_type": parsed["attack_type"], "mitre_id": parsed["mitre_id"],
-                            "assessment": parsed["assessment"], "n_sections": parsed["n_sections"],
-                            "parse_error": parsed["parse_error"], "confidence_logprob": conf,
+                rec.update({"n_sections": parsed["n_sections"], "parse_error": parsed["parse_error"],
+                            "technique_ids": parsed["technique_ids"], "confidence_logprob": conf,
                             "vlm_generate_s": t_gen, **score})
                 append_jsonl({"sample_id": sid, "user_input": pr["user"],
                               "retrieved_contexts": [c["text"] for c in pr["contexts"]],

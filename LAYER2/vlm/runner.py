@@ -4,9 +4,26 @@ Chang B cua Layer 2 (GPU): prompt + 5 anh -> bao cao cua Qwen2.5-VL 7B.
 Chi doc evidence (pipeline live) hoac bundle (Setup 1/2), khong can Layer 1 hay tap R.
 Prompt va parser nam o prompts.py.
 """
+import re
 import time
 
 import config
+
+# Han, kana, hangul, dau cau CJK va ky tu full-width: bao cao chi viet tieng Anh (v8)
+_CJK_RE = re.compile("[　-〿぀-ヿ㐀-䶿一-鿿가-힯＀-￯]")
+
+
+def cjk_token_ids(tokenizer):
+    """Id cac token ma ban decode chua ky tu CJK (truyen vao generate(suppress_tokens=...))."""
+    out = []
+    for i in range(len(tokenizer)):
+        try:
+            s = tokenizer.decode([i], skip_special_tokens=True)
+        except Exception:
+            continue
+        if _CJK_RE.search(s):
+            out.append(i)
+    return out
 
 
 class VLMRunner:
@@ -54,6 +71,9 @@ class VLMRunner:
         )
         self.model.eval()
         self.torch = torch
+        self.suppress = cjk_token_ids(self.processor.tokenizer) if getattr(config, "VLM_SUPPRESS_CJK", False) else None
+        if self.suppress:
+            print(f"Cam {len(self.suppress)} token CJK khi sinh.")
         print("VLM san sang.")
 
     def generate(self, system_prompt, user_prompt, image_paths):
@@ -90,6 +110,7 @@ class VLMRunner:
                 do_sample=False,                       # greedy
                 output_scores=config.VLM_RETURN_LOGPROBS,
                 return_dict_in_generate=True,
+                **({"suppress_tokens": self.suppress} if self.suppress else {}),
             )
         latency = time.perf_counter() - t0
 

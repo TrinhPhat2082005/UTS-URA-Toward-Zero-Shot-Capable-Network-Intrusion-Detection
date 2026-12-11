@@ -24,8 +24,11 @@ import validate
 from flag_order import flag_column_holds
 from part_technique import technique_ids
 
-PARTS = [("M+B", part_technique), ("H1", part_feature), ("H2", part_protocol), ("H3", part_artefact),
-         ("G", part_mitigation)]
+import part_feature_dn
+from part_technique import adapter_pid, adapter_technique_ids
+
+PARTS = [("M+B", part_technique), ("H1", part_feature), ("H1DN", part_feature_dn), ("H2", part_protocol),
+         ("H3", part_artefact), ("G", part_mitigation)]
 PART_NAMES = {"M": "M  label -> technique (Borisenko et al. 2022, Table II)",
               "B": "B  technique knowledge (ATT&CK v20.1, CAPEC v3.9)",
               "H1": "H1 feature definitions (CICFlowMeter-V3 2018)",
@@ -40,7 +43,34 @@ def load_ctx():
             "feature_names": C.load_yaml(d / "feature_names.yaml"),
             "feature_notes": C.load_yaml(d / "feature_notes.yaml"),
             "model_features": C.load_yaml(d / "model_features.yaml"),
-            "artefacts": C.load_yaml(d / "artefacts.yaml")}
+            "artefacts": C.load_yaml(d / "artefacts.yaml"),
+            "adapters": {a["id"]: a for a in (C.load_yaml(p) for p in sorted((C.MAPPING_DIR / "adapters").glob("*.yaml")))},
+            "dn": part_feature_dn.load()}
+
+
+# Profile = (adapter nhan -> technique, bo trich xuat). Profile goc dung Table II truc tiep va H1/H3 cua CICFlowMeter 2018.
+PROFILES = {"cicids2018_corrected": {"adapter": "cicids2018_corrected", "extractor": "cicflowmeter-distrinet"}}
+
+
+def build_profiles(ctx, pids):
+    out = {}
+    for name, spec in PROFILES.items():
+        ad, dn = ctx["adapters"][spec["adapter"]], ctx["dn"]
+        labels = {}
+        for label, tids in adapter_technique_ids(ad).items():
+            labels[label] = {
+                "m_pid": adapter_pid(ad["id"], label),
+                "entries": ad["labels"][label]["entries"],
+                "techniques": tids,
+                "provenance_kind": ad["labels"][label]["provenance"]["kind"],
+                "capec": {t: [c["id"] for c in mitre.capec_linked(t)] for t in tids},
+                "detection": {t: f"B-DET-{t}" in pids for t in tids},
+            }
+        out[name] = {"adapter": ad["id"], "extractor": spec["extractor"], "labels": labels,
+                     "h1_prefix": dn["pid_prefix"], "h3": False, "flag_column_holds": dn["flag_columns"],
+                     "discrete_features": list(dn["discrete"]), "columns": list(dn["columns"]),
+                     "protocol_iana_values": list(dn["protocol_iana_values"])}
+    return out
 
 
 def build_index(ctx, passages, kb_sha):
@@ -56,7 +86,10 @@ def build_index(ctx, passages, kb_sha):
         }
     return {"kb_sha256": kb_sha, "labels": labels, "flag_column_holds": flag_column_holds(),
             # cot roi rac (cong, giao thuc, co, Init Win): contrast ghi tan suat, khong lay trung binh
-            "discrete_features": [f["csv"] for f in ctx["feature_names"] if f["discrete"]]}
+            "discrete_features": [f["csv"] for f in ctx["feature_names"] if f["discrete"]],
+            # so giao thuc IANA bo trich xuat 2018 ghi (H1-Protocol, model_features.yaml); retrieve chi chon H2-PROTO nay
+            "protocol_iana_values": [v for e in ctx["model_features"] for v in e.get("protocol_iana_values", [])],
+            "profiles": build_profiles(ctx, pids)}
 
 
 # ----------------------------------------------------------------------------------------------
@@ -96,6 +129,17 @@ def report(passages, ctx, index, errors):
         cap = "; ".join(f"{t}: {', '.join(c) or 'none'}" for t, c in v["capec"].items())
         det = "; ".join(f"{t}: {'yes' if d else '**none**'}" for t, d in v["detection"].items())
         L.append(f"| {label} | {row['quote']} | {tids} | {cap} | {det} |")
+
+    for pname, prof in index["profiles"].items():
+        ad = ctx["adapters"][prof["adapter"]]
+        L += ["", f"### Adapter `{prof['adapter']}` (profile `{pname}`, extractor `{prof['extractor']}`)", "",
+              "| label | technique(s) | provenance | source row (verbatim) | basis |", "|---|---|---|---|---|"]
+        for label, v in prof["labels"].items():
+            row = ad["labels"][label]
+            tids = ", ".join(f"{t} {mitre.technique(t)['name']}" for t in v["techniques"])
+            pv = row["provenance"]
+            L.append(f"| {label} | {tids} | {pv['kind']} ({pv.get('src', '')}, {pv.get('locator', '')}) | "
+                     f"{pv.get('quote', '')} | {' '.join(str(row.get('basis', '')).split())} |")
 
     gaps = sorted({t for v in index["labels"].values() for t, d in v["detection"].items() if not d})
     L += ["", "### Gaps", "",

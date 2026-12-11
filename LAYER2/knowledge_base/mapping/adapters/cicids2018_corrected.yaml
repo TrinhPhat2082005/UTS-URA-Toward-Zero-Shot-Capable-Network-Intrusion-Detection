@@ -1,0 +1,99 @@
+# ADAPTER: nhan cua MOT trien khai -> technique ATT&CK. Day la phan DUY NHAT cua KB phu thuoc du lieu; tri thuc
+# technique (B, G) lay khoa theo technique ID, dinh nghia feature (H1) theo bo trich xuat, giao thuc (H2) theo IANA/RFC.
+# Doi dataset hay moi truong -> chi thay file nay (va tap tham chieu R).
+#
+# provenance.kind:
+#   published   bang nhan -> technique da cong bo, trich nguyen van (validate.py kiem quote trong nguon da khoa,
+#               va moi ID cua entries phai nam trong quote)
+#   emulation   nguoi van hanh gia lap tan cong theo mot technique ID biet truoc (vd Atomic Red Team, CALDERA)
+#               roi gan nhan cho cac canh bao thu duoc
+#   analyst     nguoi phan tich gan technique cho nhan (nguon khong noi truc tiep nhan nay voi technique); support
+#               (neu co) la dong nguon lien quan; VLM chi thay "analyst assignment", ly do nam trong basis
+# basis: ly do noi nhan cua trien khai voi dong cua nguon (khong gui VLM; in ra build_report.md de duyet).
+#
+# Ban nay: nhan cua ban CSE-CIC-IDS2018 da sua (Liu et al. 2022) noi voi Table II cua Borisenko et al. 2022 (viet cho
+# nhan ban goc) theo chien dich: cung cong cu, cung ngay tan cong. Ban sua bo FTP-BruteForce va DoS-SlowHTTPTest
+# (khong co luong thanh cong) va tach Infiltration thanh ba nhan con.
+
+id: cicids2018_corrected
+release: "CSE-CIC-IDS2018, corrected release (Liu et al. 2022)"
+extractor: cicflowmeter-distrinet
+
+labels:
+  DoS Hulk:
+    entries: [{tactic: TA0040, technique: T1499, sub_technique: T1499.002}]
+    provenance: {kind: published, src: borisenko-2022, locator: "Table II, row 6",
+                 quote: '6 DoS-Hulk Impact (TA0040) Endpoint Denial of Service (T1499) Service Exhaustion Flood (T1499.002) Hulk'}
+    basis: "same tool (Hulk) and campaign as the original-release label DoS-Hulk"
+  DoS GoldenEye:
+    entries: [{tactic: TA0040, technique: T1499, sub_technique: T1499.002}]
+    provenance: {kind: published, src: borisenko-2022, locator: "Table II, row 3",
+                 quote: '3 DoS- GoldenEye Impact (TA0040) Endpoint Denial of Service (T1499) Service Exhaustion Flood (T1499.002) GoldenEye'}
+    basis: "same tool (GoldenEye) and campaign as DoS-GoldenEye"
+  DoS Slowloris:
+    entries: [{tactic: TA0040, technique: T1499, sub_technique: T1499.002}]
+    provenance: {kind: published, src: borisenko-2022, locator: "Table II, row 4",
+                 quote: '4 DoS- Slowloris Impact (TA0040) Endpoint Denial of Service (T1499) Service Exhaustion Flood (T1499.002) Slowloris'}
+    basis: "same tool (Slowloris) and campaign as DoS-Slowloris"
+  DDoS-LOIC-HTTP:
+    entries: [{tactic: TA0040, technique: T1499, sub_technique: T1499.002}]
+    provenance: {kind: published, src: borisenko-2022, locator: "Table II, row 7",
+                 quote: '7 DDoS attacks- LOIC- HTTP Impact (TA0040) Endpoint Denial of Service (T1499) Service Exhaustion Flood (T1499.002) LOIC'}
+    basis: "same tool (LOIC, HTTP) and campaign as DDoS attacks-LOIC-HTTP"
+  DDoS-LOIC-UDP:
+    entries: [{tactic: TA0040, technique: T1499, sub_technique: T1499.002}]
+    provenance: {kind: published, src: borisenko-2022, locator: "Table II, row 8",
+                 quote: '8 DDoS- LOIC- UDP Impact (TA0040) Endpoint Denial of Service (T1499) Service Exhaustion Flood (T1499.002) LOIC'}
+    basis: "same tool (LOIC, UDP) and campaign as DDOS attack-LOIC-UDP"
+  DDoS-HOIC:
+    entries: [{tactic: TA0040, technique: T1499, sub_technique: T1499.002}]
+    provenance: {kind: published, src: borisenko-2022, locator: "Table II, row 9",
+                 quote: '9 DDOS- HOIC Impact (TA0040) Endpoint Denial of Service (T1499) Service Exhaustion Flood (T1499.002) HOIC'}
+    basis: "same tool (HOIC) and campaign as DDOS attack-HOIC"
+  SSH-BruteForce:
+    entries: [{tactic: TA0006, technique: T1110, sub_technique: T1110.001}]
+    provenance: {kind: published, src: borisenko-2022, locator: "Table II, row 2",
+                 quote: '2 SSH- Bruteforce Credential Access (TA0006) Brute Force (T1110) Password Guessing (T1110.001) SSH Patator'}
+    basis: "same tool (Patator, SSH) and campaign as SSH-Bruteforce"
+  Web Attack - Brute Force:
+    entries: [{tactic: TA0006, technique: T1110, sub_technique: T1110.001}]
+    provenance: {kind: published, src: borisenko-2022, locator: "Table II, row 10",
+                 quote: '10 Brute Force - Web Credential Access (TA0006) Brute Force (T1110) Password Guessing (T1110.001) DVWA, Selenium Framework'}
+    basis: "same target (DVWA) and campaign as Brute Force -Web"
+  Web Attack - XSS:
+    entries: [{tactic: TA0001, technique: T1189, sub_technique: null}]
+    provenance: {kind: published, src: borisenko-2022, locator: "Table II, row 11",
+                 quote: '11 Brute Force - XSS Initial Access (TA0001) Drive-by Compromise (T1189) - DVWA, Selenium Framework'}
+    basis: "same target (DVWA) and campaign as Brute Force -XSS"
+  Web Attack - SQL:
+    entries: [{tactic: TA0001, technique: T1190, sub_technique: null}]
+    provenance: {kind: published, src: borisenko-2022, locator: "Table II, row 12",
+                 quote: '12 SQL Injection Initial Access (TA0001) Exploit Public- Facing Application (T1190) - DVWA, sqlmap'}
+    basis: "same target (DVWA) and campaign as SQL Injection"
+  Botnet Ares:
+    entries:
+      - {tactic: TA0042, technique: T1583, sub_technique: T1583.005}
+      - {tactic: TA0009, technique: T1113, sub_technique: null}
+    provenance: {kind: published, src: borisenko-2022, locator: "Table II, row 14",
+                 quote: '14 Bot Resource Developm ent (TA0042) Acquire Infrastructur e (T1583) Botnet (T1583.005) Ares, Zeus Collection (TA0009) Screen Capture (T1113) - screenshots'}
+    basis: "the row names the Ares botnet; same campaign as Bot"
+  # Row 13 (Infiltration) gan moi technique voi mot cong cu; ban sua tach dung cac cong cu do thanh nhan con.
+  Infiltration - NMAP Portscan:
+    entries: [{tactic: TA0007, technique: T1046, sub_technique: null}]
+    provenance: {kind: published, src: borisenko-2022, locator: "Table II, row 13",
+                 quote: '13 Infiltration Execution (TA0002) User Execution (T1204) Malicious File (T1204.002) Dropbox, Adobe Acrobat Reader 9 Discovery (TA0007) Network Service Scanning (T1046) - Nmap, portscan'}
+    basis: "row 13 attributes T1046 to 'Nmap, portscan', the tool of this sub-label"
+  Infiltration - Dropbox Download:
+    entries: [{tactic: TA0002, technique: T1204, sub_technique: T1204.002}]
+    provenance: {kind: published, src: borisenko-2022, locator: "Table II, row 13",
+                 quote: '13 Infiltration Execution (TA0002) User Execution (T1204) Malicious File (T1204.002) Dropbox, Adobe Acrobat Reader 9 Discovery (TA0007) Network Service Scanning (T1046) - Nmap, portscan'}
+    basis: "row 13 attributes T1204.002 to 'Dropbox, Adobe Acrobat Reader 9', the tool of this sub-label"
+  Infiltration - Communication Victim Attacker:
+    entries: [{tactic: TA0002, technique: T1204, sub_technique: T1204.002}]
+    provenance: {kind: analyst, src: borisenko-2022, locator: "Table II, row 13",
+                 quote: '13 Infiltration Execution (TA0002) User Execution (T1204) Malicious File (T1204.002) Dropbox, Adobe Acrobat Reader 9 Discovery (TA0007) Network Service Scanning (T1046) - Nmap, portscan'}
+    basis: >-
+      row 13 names a tool for T1204.002 (Dropbox, Adobe Acrobat Reader 9) and for T1046 (Nmap, portscan) but none for
+      this stage, so the choice is the analyst's: the session between victim and attacker is opened by the file executed under T1204.002; T1046 is attributed to
+      the Nmap scan, a separate sub-label, and would describe this flow as scanning. Row 13 has no command-and-control
+      technique; a deployment that emulated this stage would add it with provenance 'emulation'.

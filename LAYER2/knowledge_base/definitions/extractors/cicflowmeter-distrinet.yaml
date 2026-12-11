@@ -1,0 +1,282 @@
+# H1 cho bo trich xuat cua ban CSE-CIC-IDS2018 da sua: fork CICFlowMeter cua DistriNet @13a061520b
+# (nguon `cicflowmeter-distrinet`). Khoa theo bo trich xuat, khong theo dataset hay nhan.
+#
+# Moi cot trong `columns`:
+#   - neu cot nam trong `defined`: dinh nghia viet tu ma nguon cua fork (ReadMe khong co dong cho cot nay, hoac
+#     gia tri ma fork tinh khac cau ReadMe). Chi mo ta cot do tinh gi; khong nhan xet ve loi hay chat luong du lieu.
+#   - nguoc lai: cau ReadMe CICFlowMeter (nguon `cicflowmeter-readme`), noi qua ten cot trong FlowFeature.java
+#     @master (definitions/feature_names.yaml, code_master); ten cot phai co trong FlowFeature.java cua fork.
+# group / discrete: phan loai cua tac gia (gom nhom, bang doi chieu C), khong gui VLM.
+
+extractor: cicflowmeter-distrinet
+pid_prefix: H1-DN-
+
+columns: [Dst Port, Protocol, Flow Duration, Total Fwd Packet, Total Bwd packets, Total Length of Fwd Packet,
+  Total Length of Bwd Packet, Fwd Packet Length Max, Fwd Packet Length Min, Fwd Packet Length Mean, Fwd Packet Length Std,
+  Bwd Packet Length Max, Bwd Packet Length Min, Bwd Packet Length Mean, Bwd Packet Length Std, Flow Bytes/s,
+  Flow Packets/s, Flow IAT Mean, Flow IAT Std, Flow IAT Max, Flow IAT Min, Fwd IAT Total, Fwd IAT Mean, Fwd IAT Std,
+  Fwd IAT Max, Fwd IAT Min, Bwd IAT Total, Bwd IAT Mean, Bwd IAT Std, Bwd IAT Max, Bwd IAT Min, Fwd PSH Flags,
+  Bwd PSH Flags, Fwd URG Flags, Bwd URG Flags, Fwd Header Length, Bwd Header Length, Fwd Packets/s, Bwd Packets/s,
+  Packet Length Min, Packet Length Max, Packet Length Mean, Packet Length Std, Packet Length Variance, FIN Flag Count,
+  SYN Flag Count, RST Flag Count, PSH Flag Count, ACK Flag Count, URG Flag Count, CWR Flag Count, ECE Flag Count,
+  Down/Up Ratio, Average Packet Size, Fwd Segment Size Avg, Bwd Segment Size Avg, Fwd Bytes/Bulk Avg,
+  Fwd Packet/Bulk Avg, Fwd Bulk Rate Avg, Bwd Bytes/Bulk Avg, Bwd Packet/Bulk Avg, Bwd Bulk Rate Avg,
+  Subflow Fwd Packets, Subflow Fwd Bytes, Subflow Bwd Packets, Subflow Bwd Bytes, FWD Init Win Bytes,
+  Bwd Init Win Bytes, Fwd Act Data Pkts, Fwd Seg Size Min, Active Mean, Active Std, Active Max, Active Min, Idle Mean,
+  Idle Std, Idle Max, Idle Min, Fwd RST Flags, Bwd RST Flags, ICMP Code, ICMP Type, Total TCP Flow Time]
+
+discrete: [Dst Port, Protocol, FWD Init Win Bytes, Bwd Init Win Bytes, ICMP Code, ICMP Type]
+
+# gia tri giao thuc IANA ma fork ghi vao cot Protocol (ProtocolEnum: ICMP(1), TCP(6), UDP(17); DEFAULT(0) = giao thuc
+# khac, khong phai so IANA 0). Trich dan: muc Protocol trong `defined`. part_protocol.py chi sinh H2-PROTO cho cac so nay.
+protocol_iana_values: [1, 6, 17]
+
+# nhom cua cac cot khong co trong feature_names.yaml
+groups: {Fwd RST Flags: flag, Bwd RST Flags: flag, ICMP Code: protocol, ICMP Type: protocol, Total TCP Flow Time: time}
+
+# cot co -> co TCP ma cot do chua. Fork ghi moi bo dem theo dung ten (BasicFlow.java, dump //52..//59).
+flag_columns: {FIN Flag Count: FIN, SYN Flag Count: SYN, RST Flag Count: RST, PSH Flag Count: PSH, ACK Flag Count: ACK,
+  URG Flag Count: URG, CWR Flag Count: CWR, ECE Flag Count: ECE, Fwd PSH Flags: PSH, Bwd PSH Flags: PSH,
+  Fwd URG Flags: URG, Bwd URG Flags: URG, Fwd RST Flags: RST, Bwd RST Flags: RST}
+flag_support:
+  - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, CSV output //52", quote: 'dump.append(flagCounts.get("FIN").value).append(separator);'}
+  - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, CSV output //53", quote: 'dump.append(flagCounts.get("SYN").value).append(separator);'}
+  - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, CSV output //59", quote: 'dump.append(flagCounts.get("ECE").value).append(separator);'}
+
+defined:
+  - applies_to: [Dst Port]
+    text: "Destination port of the flow: the TCP or UDP destination port read from the transport header; the extractor writes 0 for ICMP flows."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, TCP branch", quote: 'packetInfo.setDstPort(tcp.destination());'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, UDP branch", quote: 'packetInfo.setDstPort(udp.destination());'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, ICMP branch", quote: 'packetInfo.setDstPort(0);'}
+  - applies_to: [Protocol]
+    text: "IP protocol number of the flow: the extractor writes 1 for ICMP, 6 for TCP, 17 for UDP and 0 for any other protocol."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "ProtocolEnum.java", quote: 'ICMP(1), TCP(6), UDP(17), DEFAULT(0);'}
+      - {src: cicflowmeter-distrinet, locator: "BasicPacketInfo.java, fields", quote: 'private ProtocolEnum protocol = ProtocolEnum.DEFAULT;'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, dumpFlowBasedFeaturesEx()", quote: 'dump.append(getProtocol().val).append(separator);'}
+  - applies_to: [Fwd Seg Size Min]
+    text: "Smallest TCP or UDP header size, in bytes, among the packets sent in the forward direction. The running minimum takes the header size of the flow's first packet as its starting value only when that packet is forward."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, fields", quote: 'private long min_seg_size_forward;'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, firstPacket(), forward test", quote: 'if (Arrays.equals(this.src, packet.getSrc())) {'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, firstPacket(), forward branch", quote: 'this.min_seg_size_forward = packet.getHeaderBytes();'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, addPacket(), forward branch", quote: 'this.min_seg_size_forward = Math.min(packet.getHeaderBytes(), this.min_seg_size_forward);'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, TCP branch", quote: 'packetInfo.setHeaderBytes(tcp.getHeaderLength());'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, UDP branch", quote: 'packetInfo.setHeaderBytes(udp.getHeaderLength());'}
+  - applies_to: [FWD Init Win Bytes]
+    text: "Value of the TCP window field in the flow's first packet when that packet is sent in the forward direction; 0 when the first packet is backward or carries no TCP header."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, fields", quote: 'private int Init_Win_bytes_forward = 0;'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, firstPacket(), forward test", quote: 'if (Arrays.equals(this.src, packet.getSrc())) {'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, firstPacket(), forward branch", quote: 'Init_Win_bytes_forward = packet.getTCPWindow();'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, TCP branch", quote: 'packetInfo.setTCPWindow(tcp.window());'}
+      - {src: cicflowmeter-distrinet, locator: "BasicPacketInfo.java, fields", quote: 'private int TCPWindow=0;'}
+  - applies_to: [Bwd Init Win Bytes]
+    text: "Value of the TCP window field in the most recent packet sent in the backward direction; 0 when the flow has no backward packet or the packet carries no TCP header."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, addPacket(), backward branch", quote: 'Init_Win_bytes_backward = packet.getTCPWindow();'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, fields", quote: 'private int Init_Win_bytes_backward = 0;'}
+      - {src: cicflowmeter-distrinet, locator: "BasicPacketInfo.java, fields", quote: 'private int TCPWindow=0;'}
+  - applies_to: [Subflow Fwd Packets]
+    text: "Number of packets sent in the forward direction divided, with integer division, by the extractor's subflow counter of the flow."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, getSflow_fpackets()", quote: 'return this.forward.size() / sfCount;'}
+  - applies_to: [Subflow Fwd Bytes]
+    text: "Number of payload bytes sent in the forward direction divided, with integer division, by the extractor's subflow counter of the flow."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, getSflow_fbytes()", quote: 'return this.forwardBytes / sfCount;'}
+  - applies_to: [Subflow Bwd Packets]
+    text: "Number of packets sent in the backward direction divided, with integer division, by the extractor's subflow counter of the flow."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, getSflow_bpackets()", quote: 'return this.backward.size() / sfCount;'}
+  - applies_to: [Subflow Bwd Bytes]
+    text: "Number of payload bytes sent in the backward direction divided, with integer division, by the extractor's subflow counter of the flow."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, getSflow_bbytes()", quote: 'return this.backwardBytes / sfCount;'}
+  - applies_to: [Fwd RST Flags]
+    text: "Number of packets sent in the forward direction with the RST flag set, not counting the flow's first packet (the extractor counts RST flags only for packets added after the first)."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "FlowFeature.java, //41", quote: 'fw_rst_flag("Fwd RST Flags", "FwRST"),'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, addPacket(), forward branch", quote: 'this.fRST_cnt++;'}
+  - applies_to: [Bwd RST Flags]
+    text: "Number of packets sent in the backward direction with the RST flag set, not counting the flow's first packet (the extractor counts RST flags only for packets added after the first)."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "FlowFeature.java, //42", quote: 'bw_rst_flag("Bwd RST Flags", "BwRST"),'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, addPacket(), backward branch", quote: 'this.bRST_cnt++;'}
+  - applies_to: [ICMP Code]
+    text: "ICMP code of the flow's first packet; -1 when the flow is not ICMP."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, ICMP branch", quote: 'packetInfo.setIcmpCode(icmp.code());'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, firstPacket()", quote: 'this.icmpCode = packet.getIcmpCode();'}
+      - {src: cicflowmeter-distrinet, locator: "BasicPacketInfo.java, fields", quote: 'private int icmpCode = -1;'}
+  - applies_to: [ICMP Type]
+    text: "ICMP type of the flow's first packet; -1 when the flow is not ICMP."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, ICMP branch", quote: 'packetInfo.setIcmpType(icmp.type());'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, firstPacket()", quote: 'this.icmpType = packet.getIcmpType();'}
+      - {src: cicflowmeter-distrinet, locator: "BasicPacketInfo.java, fields", quote: 'private int icmpType = -1;'}
+  - applies_to: [Total TCP Flow Time]
+    text: "For a TCP flow, the time in microseconds from the start of its TCP connection to the end of this flow: the durations of the earlier flows of the same connection, the gaps between them, and the duration of this flow. 0 for other protocols."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "FlowGenerator.java, flow finished", quote: 'currDuration += flow.getFlowDuration();'}
+      - {src: cicflowmeter-distrinet, locator: "FlowGenerator.java, next flow of the same connection", quote: 'currDuration += (currentTimestamp - flow.getLastSeen());'}
+      - {src: cicflowmeter-distrinet, locator: "FlowGenerator.java, flow finished", quote: 'if (flow.getProtocol() == ProtocolEnum.TCP) {'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, constructor", quote: 'this.cumulativeTcpConnectionDuration = 0L;'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, timestamps", quote: 'packetInfo.setTimeStamp(packet.getCaptureHeader().timestampInMicros());'}
+  - applies_to: [Fwd Act Data Pkts]
+    text: "Number of packets sent in the forward direction that carry at least one byte of TCP or UDP payload, not counting the flow's first packet (the extractor counts them only for packets added after the first)."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, addPacket(), forward branch", quote: 'if (packet.getPayloadBytes() >= 1) {'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, addPacket(), forward branch", quote: 'this.Act_data_pkt_forward++;'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, dumpFlowBasedFeaturesEx() //76", quote: 'dump.append(Act_data_pkt_forward).append(separator);'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, TCP branch", quote: 'packetInfo.setPayloadBytes(tcp.getPayloadLength());'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, UDP branch", quote: 'packetInfo.setPayloadBytes(udp.getPayloadLength());'}
+  - applies_to: [Total Length of Fwd Packet]
+    text: "Sum of the TCP or UDP payload sizes, in bytes, of the packets sent in the forward direction."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, firstPacket() and addPacket(), forward branch", quote: 'this.fwdPktStats.addValue((double) packet.getPayloadBytes());'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, dumpFlowBasedFeaturesEx()", quote: 'dump.append(fwdPktStats.getSum()).append(separator);'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, TCP branch", quote: 'packetInfo.setPayloadBytes(tcp.getPayloadLength());'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, UDP branch", quote: 'packetInfo.setPayloadBytes(udp.getPayloadLength());'}
+  - applies_to: [Fwd Packet Length Max]
+    text: "Largest TCP or UDP payload size, in bytes, among the packets sent in the forward direction; 0 when the flow has no forward packet."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, firstPacket() and addPacket(), forward branch", quote: 'this.fwdPktStats.addValue((double) packet.getPayloadBytes());'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, dumpFlowBasedFeaturesEx()", quote: 'dump.append(fwdPktStats.getMax()).append(separator);'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, TCP branch", quote: 'packetInfo.setPayloadBytes(tcp.getPayloadLength());'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, UDP branch", quote: 'packetInfo.setPayloadBytes(udp.getPayloadLength());'}
+  - applies_to: [Fwd Packet Length Min]
+    text: "Smallest TCP or UDP payload size, in bytes, among the packets sent in the forward direction; 0 when the flow has no forward packet."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, firstPacket() and addPacket(), forward branch", quote: 'this.fwdPktStats.addValue((double) packet.getPayloadBytes());'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, dumpFlowBasedFeaturesEx()", quote: 'dump.append(fwdPktStats.getMin()).append(separator);'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, TCP branch", quote: 'packetInfo.setPayloadBytes(tcp.getPayloadLength());'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, UDP branch", quote: 'packetInfo.setPayloadBytes(udp.getPayloadLength());'}
+  - applies_to: [Fwd Packet Length Mean]
+    text: "Mean TCP or UDP payload size, in bytes, among the packets sent in the forward direction; 0 when the flow has no forward packet."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, firstPacket() and addPacket(), forward branch", quote: 'this.fwdPktStats.addValue((double) packet.getPayloadBytes());'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, dumpFlowBasedFeaturesEx()", quote: 'dump.append(fwdPktStats.getMean()).append(separator);'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, TCP branch", quote: 'packetInfo.setPayloadBytes(tcp.getPayloadLength());'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, UDP branch", quote: 'packetInfo.setPayloadBytes(udp.getPayloadLength());'}
+  - applies_to: [Fwd Packet Length Std]
+    text: "Standard deviation of the TCP or UDP payload size, in bytes, among the packets sent in the forward direction; 0 when the flow has no forward packet."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, firstPacket() and addPacket(), forward branch", quote: 'this.fwdPktStats.addValue((double) packet.getPayloadBytes());'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, dumpFlowBasedFeaturesEx()", quote: 'dump.append(fwdPktStats.getStandardDeviation()).append(separator);'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, TCP branch", quote: 'packetInfo.setPayloadBytes(tcp.getPayloadLength());'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, UDP branch", quote: 'packetInfo.setPayloadBytes(udp.getPayloadLength());'}
+  - applies_to: [Fwd Segment Size Avg]
+    text: "Sum of the TCP or UDP payload sizes, in bytes, of the packets sent in the forward direction divided by the number of those packets; 0 when there is none."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, firstPacket() and addPacket(), forward branch", quote: 'this.fwdPktStats.addValue((double) packet.getPayloadBytes());'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, fAvgSegmentSize()", quote: 'return (this.fwdPktStats.getSum() / (double) this.forward.size());'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, TCP branch", quote: 'packetInfo.setPayloadBytes(tcp.getPayloadLength());'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, UDP branch", quote: 'packetInfo.setPayloadBytes(udp.getPayloadLength());'}
+  - applies_to: [Total Length of Bwd Packet]
+    text: "Sum of the TCP or UDP payload sizes, in bytes, of the packets sent in the backward direction."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, firstPacket() and addPacket(), backward branch", quote: 'this.bwdPktStats.addValue((double) packet.getPayloadBytes());'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, dumpFlowBasedFeaturesEx()", quote: 'dump.append(bwdPktStats.getSum()).append(separator);'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, TCP branch", quote: 'packetInfo.setPayloadBytes(tcp.getPayloadLength());'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, UDP branch", quote: 'packetInfo.setPayloadBytes(udp.getPayloadLength());'}
+  - applies_to: [Bwd Packet Length Max]
+    text: "Largest TCP or UDP payload size, in bytes, among the packets sent in the backward direction; 0 when the flow has no backward packet."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, firstPacket() and addPacket(), backward branch", quote: 'this.bwdPktStats.addValue((double) packet.getPayloadBytes());'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, dumpFlowBasedFeaturesEx()", quote: 'dump.append(bwdPktStats.getMax()).append(separator);'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, TCP branch", quote: 'packetInfo.setPayloadBytes(tcp.getPayloadLength());'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, UDP branch", quote: 'packetInfo.setPayloadBytes(udp.getPayloadLength());'}
+  - applies_to: [Bwd Packet Length Min]
+    text: "Smallest TCP or UDP payload size, in bytes, among the packets sent in the backward direction; 0 when the flow has no backward packet."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, firstPacket() and addPacket(), backward branch", quote: 'this.bwdPktStats.addValue((double) packet.getPayloadBytes());'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, dumpFlowBasedFeaturesEx()", quote: 'dump.append(bwdPktStats.getMin()).append(separator);'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, TCP branch", quote: 'packetInfo.setPayloadBytes(tcp.getPayloadLength());'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, UDP branch", quote: 'packetInfo.setPayloadBytes(udp.getPayloadLength());'}
+  - applies_to: [Bwd Packet Length Mean]
+    text: "Mean TCP or UDP payload size, in bytes, among the packets sent in the backward direction; 0 when the flow has no backward packet."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, firstPacket() and addPacket(), backward branch", quote: 'this.bwdPktStats.addValue((double) packet.getPayloadBytes());'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, dumpFlowBasedFeaturesEx()", quote: 'dump.append(bwdPktStats.getMean()).append(separator);'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, TCP branch", quote: 'packetInfo.setPayloadBytes(tcp.getPayloadLength());'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, UDP branch", quote: 'packetInfo.setPayloadBytes(udp.getPayloadLength());'}
+  - applies_to: [Bwd Packet Length Std]
+    text: "Standard deviation of the TCP or UDP payload size, in bytes, among the packets sent in the backward direction; 0 when the flow has no backward packet."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, firstPacket() and addPacket(), backward branch", quote: 'this.bwdPktStats.addValue((double) packet.getPayloadBytes());'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, dumpFlowBasedFeaturesEx()", quote: 'dump.append(bwdPktStats.getStandardDeviation()).append(separator);'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, TCP branch", quote: 'packetInfo.setPayloadBytes(tcp.getPayloadLength());'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, UDP branch", quote: 'packetInfo.setPayloadBytes(udp.getPayloadLength());'}
+  - applies_to: [Bwd Segment Size Avg]
+    text: "Sum of the TCP or UDP payload sizes, in bytes, of the packets sent in the backward direction divided by the number of those packets; 0 when there is none."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, firstPacket() and addPacket(), backward branch", quote: 'this.bwdPktStats.addValue((double) packet.getPayloadBytes());'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, bAvgSegmentSize()", quote: 'return (this.bwdPktStats.getSum() / (double) this.backward.size());'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, TCP branch", quote: 'packetInfo.setPayloadBytes(tcp.getPayloadLength());'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, UDP branch", quote: 'packetInfo.setPayloadBytes(udp.getPayloadLength());'}
+  - applies_to: [Packet Length Min]
+    text: "Smallest TCP or UDP payload size, in bytes, among all packets of the flow in both directions."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, firstPacket() and addPacket()", quote: 'this.flowLengthStats.addValue((double) packet.getPayloadBytes());'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, dumpFlowBasedFeaturesEx()", quote: 'dump.append(flowLengthStats.getMin()).append(separator);'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, TCP branch", quote: 'packetInfo.setPayloadBytes(tcp.getPayloadLength());'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, UDP branch", quote: 'packetInfo.setPayloadBytes(udp.getPayloadLength());'}
+  - applies_to: [Packet Length Max]
+    text: "Largest TCP or UDP payload size, in bytes, among all packets of the flow in both directions."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, firstPacket() and addPacket()", quote: 'this.flowLengthStats.addValue((double) packet.getPayloadBytes());'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, dumpFlowBasedFeaturesEx()", quote: 'dump.append(flowLengthStats.getMax()).append(separator);'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, TCP branch", quote: 'packetInfo.setPayloadBytes(tcp.getPayloadLength());'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, UDP branch", quote: 'packetInfo.setPayloadBytes(udp.getPayloadLength());'}
+  - applies_to: [Packet Length Mean]
+    text: "Mean TCP or UDP payload size, in bytes, among all packets of the flow in both directions."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, firstPacket() and addPacket()", quote: 'this.flowLengthStats.addValue((double) packet.getPayloadBytes());'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, dumpFlowBasedFeaturesEx()", quote: 'dump.append(flowLengthStats.getMean()).append(separator);'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, TCP branch", quote: 'packetInfo.setPayloadBytes(tcp.getPayloadLength());'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, UDP branch", quote: 'packetInfo.setPayloadBytes(udp.getPayloadLength());'}
+  - applies_to: [Packet Length Std]
+    text: "Standard deviation of the TCP or UDP payload size, in bytes, among all packets of the flow in both directions."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, firstPacket() and addPacket()", quote: 'this.flowLengthStats.addValue((double) packet.getPayloadBytes());'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, dumpFlowBasedFeaturesEx()", quote: 'dump.append(flowLengthStats.getStandardDeviation()).append(separator);'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, TCP branch", quote: 'packetInfo.setPayloadBytes(tcp.getPayloadLength());'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, UDP branch", quote: 'packetInfo.setPayloadBytes(udp.getPayloadLength());'}
+  - applies_to: [Packet Length Variance]
+    text: "Variance of the TCP or UDP payload size, in bytes, among all packets of the flow in both directions."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, firstPacket() and addPacket()", quote: 'this.flowLengthStats.addValue((double) packet.getPayloadBytes());'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, dumpFlowBasedFeaturesEx()", quote: 'dump.append(flowLengthStats.getVariance()).append(separator);'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, TCP branch", quote: 'packetInfo.setPayloadBytes(tcp.getPayloadLength());'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, UDP branch", quote: 'packetInfo.setPayloadBytes(udp.getPayloadLength());'}
+  - applies_to: [Average Packet Size]
+    text: "Sum of the TCP or UDP payload sizes, in bytes, of all packets of the flow divided by the number of packets."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, firstPacket() and addPacket()", quote: 'this.flowLengthStats.addValue((double) packet.getPayloadBytes());'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, getAvgPacketSize()", quote: 'return (this.flowLengthStats.getSum() / this.packetCount());'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, TCP branch", quote: 'packetInfo.setPayloadBytes(tcp.getPayloadLength());'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, UDP branch", quote: 'packetInfo.setPayloadBytes(udp.getPayloadLength());'}
+  - applies_to: [Flow Bytes/s]
+    text: "TCP or UDP payload bytes of the flow in both directions divided by the flow duration in seconds."
+    support:
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, dumpFlowBasedFeaturesEx() //21", quote: 'dump.append(((double) (forwardBytes + backwardBytes)) / ((double) flowDuration / 1000000L)).append(separator);'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, firstPacket() and addPacket(), forward branch", quote: 'this.forwardBytes += packet.getPayloadBytes();'}
+      - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, firstPacket() and addPacket(), backward branch", quote: 'this.backwardBytes += packet.getPayloadBytes();'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, TCP branch", quote: 'packetInfo.setPayloadBytes(tcp.getPayloadLength());'}
+      - {src: cicflowmeter-distrinet, locator: "PacketReader.java, UDP branch", quote: 'packetInfo.setPayloadBytes(udp.getPayloadLength());'}
+
+# Chieu forward/backward cua fork (thay H1-DIRECTION cua ReadMe trong profile nay): part_feature_dn.py sinh H1-DN-DIRECTION.
+direction:
+  text: "Forward is the direction from the flow's source to its destination, backward the reverse. The source is the sender of the flow's first packet, except for a TCP flow that the extractor opens to continue an earlier flow of the same connection (the earlier flow reached the flow timeout, or had terminated and the new packet carries both SYN and ACK): that flow keeps the earlier flow's source and destination, so its first packet can be sent in the backward direction."
+  support:
+    - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, firstPacket()", quote: 'this.src = packet.getSrc();'}
+    - {src: cicflowmeter-distrinet, locator: "BasicFlow.java, constructor", quote: 'this.src = flowSrc;'}
+    - {src: cicflowmeter-distrinet, locator: "FlowGenerator.java, flow finished", quote: 'if ((currentTimestamp - flow.getFlowStartTime()) > flowTimeOut ||'}
+    - {src: cicflowmeter-distrinet, locator: "FlowGenerator.java, flow finished", quote: '((flow.getTcpFlowState() == TcpFlowState.READY_FOR_TERMINATION) && packet.hasFlagSYN())) {'}
+    - {src: cicflowmeter-distrinet, locator: "FlowGenerator.java, new flow, direction of the packet", quote: 'if (((flow.getTcpFlowState() == TcpFlowState.READY_FOR_TERMINATION) && packet.hasFlagSYN() && !packet.hasFlagACK())'}
+    - {src: cicflowmeter-distrinet, locator: "FlowGenerator.java, new flow, direction of the packet", quote: '|| packet.getProtocol() != ProtocolEnum.TCP) {'}
+    - {src: cicflowmeter-distrinet, locator: "FlowGenerator.java, new flow of the same connection", quote: 'BasicFlow newFlow = new BasicFlow(bidirectional,packet,flow.getSrc(),flow.getDst(),flow.getSrcPort(),'}
+    - {src: cicflowmeter-distrinet, locator: "FlowGenerator.java, new flow of the same connection", quote: 'maintain the same source and destination information as the previous flow'}

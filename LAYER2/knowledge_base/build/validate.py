@@ -113,6 +113,38 @@ def check_mapping(table, errors):
                 errors.append(f"mapping {label}: ID khong co trong ATT&CK v20.1: {ex}")
 
 
+PROVENANCE_KINDS = ("published", "emulation", "analyst")
+
+
+def check_adapter(doc, name, errors):
+    """Adapter: moi nhan co entries; nguon goc thuoc PROVENANCE_KINDS; voi `published`, moi ID cua entries phai
+    nam trong dong nguon da trich (giong khoa Borisenko); moi ID ton tai trong ATT&CK v20.1."""
+    for label, row in doc.get("labels", {}).items():
+        pv = row.get("provenance") or {}
+        if pv.get("kind") not in PROVENANCE_KINDS:
+            errors.append(f"adapter {name} {label}: provenance.kind phai thuoc {PROVENANCE_KINDS}")
+        if not row.get("entries"):
+            errors.append(f"adapter {name} {label}: khong co entry")
+        for e in row.get("entries", []):
+            for k in ("tactic", "technique", "sub_technique"):
+                v = e.get(k)
+                if v is None:
+                    if k != "sub_technique":
+                        errors.append(f"adapter {name} {label}: thieu {k}")
+                    continue
+                if not ID_RE.match(v):
+                    errors.append(f"adapter {name} {label}: {k} '{v}' khong phai ID ATT&CK")
+                elif pv.get("kind") == "published" and f"({v})" not in C.normalize(pv.get("quote", "")):
+                    errors.append(f"adapter {name} {label}: {k} {v} KHONG nam trong dong nguon da trich")
+            try:
+                mitre.tactic_name(e["tactic"])
+                mitre.technique(e["technique"])
+                if e.get("sub_technique"):
+                    mitre.technique(e["sub_technique"])
+            except KeyError as ex:
+                errors.append(f"adapter {name} {label}: ID khong co trong ATT&CK v20.1: {ex}")
+
+
 def check_definitions(sources, errors):
     files = sorted(C.MAPPING_DIR.glob("*.yaml")) + sorted(C.DEFINITIONS_DIR.glob("*.yaml"))
     for path in files:
@@ -123,6 +155,17 @@ def check_definitions(sources, errors):
                 if isinstance(d.get("text"), str):
                     _percent(d["text"], f"{path.name}:{p}.text", errors)
     check_mapping(C.load_yaml(C.MAPPING_DIR / "borisenko2022_table2.yaml"), errors)
+    # adapter (nhan cua trien khai -> technique) va dinh nghia theo bo trich xuat (thu muc con)
+    for path in sorted((C.MAPPING_DIR / "adapters").glob("*.yaml")):
+        doc = C.load_yaml(path)
+        check_evidence(doc, f"adapters/{path.name}", sources, errors)
+        check_adapter(doc, path.name, errors)
+    for path in sorted((C.DEFINITIONS_DIR / "extractors").glob("*.yaml")):
+        doc = C.load_yaml(path)
+        check_evidence(doc, f"extractors/{path.name}", sources, errors)
+        for p, d in _walk(doc):
+            if isinstance(d.get("text"), str):
+                _percent(d["text"], f"extractors/{path.name}:{p}.text", errors)
     # H3-WINSCALE: "goi dau khong phai SYN" doc tu cot chua SYN cua goi dau
     holds = flag_column_holds()
     for a in C.load_yaml(C.DEFINITIONS_DIR / "artefacts.yaml"):
@@ -169,9 +212,23 @@ def check_coverage(ps, errors):
     want += [(f"H1-{C.pid_safe(f['csv'])}", f"cot {f['csv']}")
              for f in C.load_yaml(C.DEFINITIONS_DIR / "feature_names.yaml")]
     want += [(e["pid"], "feature mo hinh") for e in C.load_yaml(C.DEFINITIONS_DIR / "model_features.yaml")]
-    want += [("H2-PROTO-6", "giao thuc TCP"), ("H2-PROTO-17", "giao thuc UDP"), ("H2-PORT-NOTE", "ghi chu cong")]
+    want += [(f"H2-PROTO-{v}", f"giao thuc {v} (bo trich xuat 2018)")
+             for e in C.load_yaml(C.DEFINITIONS_DIR / "model_features.yaml") for v in e.get("protocol_iana_values", [])]
+    want += [("H2-PORT-NOTE", "ghi chu cong")]
     want += [(f"H2-FLAG-{f}", f"co {f}") for f in FLAG_KEYS]
     want += [(a["pid"], "artefact") for a in C.load_yaml(C.DEFINITIONS_DIR / "artefacts.yaml")]
+    # moi adapter: M cua moi nhan, B cua moi technique; moi bo trich xuat: H1 cua moi cot
+    from part_technique import adapter_pid, adapter_technique_ids
+    for path in sorted((C.MAPPING_DIR / "adapters").glob("*.yaml")):
+        ad = C.load_yaml(path)
+        for label, tids in adapter_technique_ids(ad).items():
+            want.append((adapter_pid(ad["id"], label), f"adapter {ad['id']} nhan {label}"))
+            want += [(f"B-{t}", f"technique {t} ({ad['id']} {label})") for t in tids]
+    for path in sorted((C.DEFINITIONS_DIR / "extractors").glob("*.yaml")):
+        dn = C.load_yaml(path)
+        want += [(f"{dn['pid_prefix']}{C.pid_safe(c)}", f"cot {c} ({dn['extractor']})") for c in dn["columns"]]
+        want += [(f"H2-FLAG-{f}", f"co {f} ({dn['extractor']})") for f in set(dn["flag_columns"].values())]
+        want += [(f"H2-PROTO-{v}", f"giao thuc {v} ({dn['extractor']})") for v in dn.get("protocol_iana_values", [])]
     for pid, what in want:
         if pid not in pids:
             errors.append(f"do phu: {what} khong co doan {pid}")

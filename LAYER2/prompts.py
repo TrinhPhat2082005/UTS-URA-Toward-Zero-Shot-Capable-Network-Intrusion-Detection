@@ -1,24 +1,34 @@
 """
-Prompt + parser cua Layer 2 (bao cao 6 muc co trich dan).
+Prompt + parser cua Layer 2 (bao cao 4 muc co trich dan; ban v8, 2026-12-08).
 
-Dau vao: ban ghi bang chung cua MOT alert (evidence/build.py: EvidenceBuilder.build). Hai nhanh theo co cua
-buoc tra tap R (retrieval/store.py):
+Bao cao gom 4 muc VLM viet: 1 SUMMARY, 2 WHY THE ALERT, 3 ATTACK ANALYSIS, 4 RECOMMENDED RESPONSE. Nhan, co va
+technique da do Layer 1 + tap R + KB quyet dinh truoc khi goi VLM (ghi trong evidence.json / record.json); VLM chi
+giai thich, phan tich va de xuat xu ly.
 
-  co TAT  nhan l* = nhan tien le gan nhat (vote 5-NN). KB: M + B la boi canh cua l* (attack_type_background),
-          H1/H2 dinh nghia, H3 canh bao, G ung vien mitigation. Bao cao gan technique tu [K:M-...] va chon
-          mitigation trong [K:G-...].
-  co BAT  khong co tien le gan. Them thong bao co + bang C (alert so voi tien le cua l*). B la nearest_background
-          (an ID, cite REF-MECH-n); khong M, khong G. Bao cao khong gan technique; danh gia variant /
-          different / undetermined.
+Cau truc prompt (v8): moi khoi noi ro no la loai thong tin gi va VLM duoc dung no the nao.
+  SYSTEM   vai tro; chi tieng Anh; 4 loai tai lieu: FACTS (anh, [X], [A], tra cuu, bang C) / DEFINITIONS (H1, H2: dung
+           dung nghia) / BACKGROUND (M, ATT&CK, analytic, CAPEC: chung, co the khong khop) / SUGGESTIONS (G: tuy chon);
+           cach doc SHAP waterfall (dau, khong phai gia tri, ae_recon_error don dieu); quy tac trich dan; quy tac
+           tien le khi bat co (moc so sanh, khong phai phan loai).
+  USER     IMAGES -> FLOW RECORD [X] (gia tri tho kem don vi cua cac feature tren I1 + Protocol, Dst Port; SHAP doc tu
+           anh I1) -> REFERENCE LOOKUP (+ bang C co cot so sanh do code tinh khi bat co) -> DEFINITIONS -> CAVEATS ->
+           BACKGROUND (mapping / technique / detection / attack_patterns: chon MOT CAPEC khop bang chung nhat) ->
+           SUGGESTED MITIGATIONS (chi khi tat co; duoc phep khong chon) -> REPORT FORMAT.
 
-Trich dan trong bao cao: [I1]..[I5] anh, [E1]..[E7] bang chung so cua alert, [C1].. dong bang C,
-[K:<id>] doan KB. build_report_prompt tra ve them `contexts` (moi khoi text co id, de danh gia RAGAS) va
-`allowed_ids` (moi id duoc phep trich, de cham groundedness).
+Hai nhanh theo co cua buoc tra tap R (retrieval/store.py):
+  co TAT  muc 1 neu nhan l* va technique (doan M); muc 3 doi chieu bang chung voi technique va CAPEC gan nhat;
+          muc 4 chon mitigation trong [K:G-...] hoac noi khong cai nao phu hop.
+  co BAT  ten tien le gan nhat duoc neu lam moc so sanh (khong gan cho alert); muc 3: giong / khac theo bang C, CAPEC
+          gan nhat cua tien le, cau ket luan; muc 4 buoc dieu tra, khong de xuat mitigation.
 
-    KB_MODE "off": khong co khoi KNOWLEDGE (ablation khong KB); KB_PARTS loc nhom doan gui di.
+Trich dan: [I1]..[I5] anh, [X] ban ghi luong, [A1].. bat thuong manh so voi benign train (chi khi co), [C1].. dong
+bang C, [K:<id>] doan KB. build_report_prompt tra ve them `contexts` (moi khoi text co id) va `allowed_ids`.
+
+    KB_MODE "off": khong co khoi KB (ablation); KB_PARTS loc nhom doan gui di.
 """
 from __future__ import annotations
 
+import math
 import re
 
 KB_ALL_PARTS = ("M", "B", "H1", "H2", "H3", "G")
@@ -29,132 +39,151 @@ ATTACK_CLASSES = (
     "DoS_attacks_Slowloris", "FTP_BruteForce", "Infiltration", "SQL_Injection", "SSH_Bruteforce",
 )
 IMAGES = (
-    ("I1", "SHAP waterfall of Layer 1: per-feature contributions to the attack score; positive bars push "
-           "towards attack. ae_latent_* and ae_recon_error are autoencoder features, not traffic fields."),
+    ("I1", "SHAP waterfall of Layer 1. Each row is one feature; the number on its bar is the feature's contribution "
+           "to the attack score in log-odds (red, positive: towards attack; blue, negative: towards benign). The grey "
+           "number left of each feature name is the scaled value the model receives, not the raw value; raw values "
+           "are in [X]. The title gives p_attack; the axis runs from the model's average score E[f(X)] to this "
+           "flow's score f(x)."),
     ("I2", "Packet length profile (forward vs backward, min / mean / max, bytes)"),
     ("I3", "TCP flags of the first packet of the flow (0/1)"),
     ("I4", "Inter-arrival timing by direction (microseconds, mean and standard deviation)"),
     ("I5", "Directional balance of packets and bytes (forward vs backward)"),
 )
+# Anh I3 theo profile KB (utils/plot_flow.py): ban da sua dem so goi mang moi co tren ca flow
+_I3 = {"cicids2018_corrected": "TCP flags: number of packets of the flow carrying each flag"}
+
+
+def images_for(profile=None):
+    return tuple((i, _I3.get(profile, d) if i == "I3" else d) for i, d in IMAGES)
+
 
 # --------------------------------------------------------------------------------------------------
 # System prompt
 # --------------------------------------------------------------------------------------------------
 SYSTEM_PROMPT = """\
-You are a Tier-3 SOC analyst writing the forensic report for one network intrusion alert.
+You are a Tier-3 SOC analyst writing the forensic report for one network intrusion alert. The report explains
+why Layer 1 raised the alert, analyses the attack and recommends what to do next.
 
-Write the entire report in English.
+Write the entire report in English only. Do not use any other language or script.
 
-Every statement of fact must be supported by the material given in the task and must end with the
-identifiers of what supports it, in square brackets: [I1]-[I5] for the images, [E1]-[E7] for the alert
-evidence, [C1], [C2], ... for rows of table C, and [K:<id>] for knowledge passages, for example
-[E2][K:H1-Flow_Duration]. Cite only identifiers that appear in the task. If a detail is not in the
-material, write "not available" instead of inventing it.
+The task gives four kinds of material. Treat each kind as stated:
+- FACTS about this alert: the images [I1]-[I5], the flow record [X], strong deviations from benign traffic
+  [A1], [A2], ... (when given), the reference lookup and the rows of table C [C1], [C2], ... (when given).
+  They are true for this alert.
+- DEFINITIONS [K:H1-..], [K:H2-..]: the meaning of each feature, protocol, port and TCP flag for the extractor
+  that produced this data. Use these meanings exactly, even where a feature name suggests something else.
+- BACKGROUND [K:M-..], [K:B-..]: the ATT&CK mapping, ATT&CK techniques, detection analytics and CAPEC attack
+  patterns. They describe a type of attack in general, not this alert, and may not fit it.
+- SUGGESTIONS [K:G-..]: possible mitigations of a technique. They are optional; use only those that the
+  evidence of this alert supports.
 
-Knowledge passages describe attack types, features and protocols in general; they do not describe this
-alert. Use them to interpret the evidence, not as evidence that something happened.
+Reading the SHAP waterfall [I1]: the number on each bar is the feature's contribution to the attack score in
+log-odds. A positive (red) contribution pushes towards attack, a negative (blue) one towards benign. A
+contribution is not the feature's value; take raw values from [X]. ae_recon_error is the autoencoder's
+reconstruction error and can only raise the attack score as it grows, so a positive contribution means the
+error is above its typical level (the autoencoder finds the flow hard to reconstruct) and a negative one means
+it is below. ae_latent_* are internal autoencoder coordinates with no direct traffic meaning.
 
-Where the alert evidence and a knowledge passage disagree, say so and cite both, rather than making them
-agree. The reference label of an alert is the label of its nearest known precedents, so the background
-of that label may not fit this flow.
+Every statement of fact must end with the identifiers of what supports it, in square brackets, for example
+[I1][X][K:H1-..] or [I3]. Cite only identifiers that appear in the task. If a detail is not in the material,
+write "not available" instead of inventing it. Where the evidence and a background passage disagree, say so
+and cite both, rather than making them agree.
+
+When the alert carries the novelty flag, the nearest known type is a point of comparison, not a
+classification. Refer to it only as "the nearest precedents (<type>)". Never write that this alert is, or is
+likely to be, that type or any other named attack, technique or tactic.
 
 Use the exact section headings given in the task. Do not add, omit or reorder sections.\
 """
 
 # --------------------------------------------------------------------------------------------------
-# Nhanh bat co: thong bao, dau khoi nearest_background, cach viet muc 4
+# Nhanh bat co: thong bao
 # --------------------------------------------------------------------------------------------------
 FLAGGED_NOTICE = """\
 NOVELTY FLAG: this alert is unusual with respect to the reference set of known attack flows.
 Its mean distance to its {k} nearest reference flows (s = {novelty:.4f}) is above the threshold
 (tau = {tau:.4f}) that {pct:.0f}% of known alerts fall under. The reference set holds no close
 precedent; this does not establish that the attack type is new.
-Nearest known type (for comparison only): {label} ({n} of the {k_vote} nearest precedents).\
+Nearest known type (a point of comparison, not a classification of this alert): {label} ({n} of the {k_vote}
+nearest precedents).\
 """
 
-# Dau khoi KNOWLEDGE cua nhanh bat co: cac doan B (role "nearest_background" trong knowledge_base/retrieve.py) da an
-# ID / tieu de technique (cite REF-MECH-n); cau nay noi ro chung la boi canh cua tien le gan nhat, khong cua alert.
-NEAREST_BACKGROUND_HEADER = """\
-#### nearest_background
-Nearest-precedent background (for comparison only). These passages describe the attack type of the closest
-known precedent, not this alert. Use them to judge where this alert resembles or departs from that known
-behaviour; do not attribute their technique, tactic or name to this alert.\
-"""
-
-ASSESSMENTS = ("variant", "different", "undetermined")
-_ASSESS_RE = re.compile(r"(variant of|different behaviou?r|undetermined)", re.IGNORECASE)
-
 # --------------------------------------------------------------------------------------------------
-# Khoi KB theo role (knowledge_base/retrieve.py)
+# Khoi KB (v8): DEFINITIONS / CAVEATS / BACKGROUND (4 khoi con) / SUGGESTED MITIGATIONS
 # --------------------------------------------------------------------------------------------------
-_BLOCKS = (
-    ("attack_type_background", "#### attack_type_background\n"
-     "Background on the attack type of the nearest reference label {label}. It describes that attack type "
-     "in general, not this alert."),
-    ("nearest_background", NEAREST_BACKGROUND_HEADER),
-    ("definition", "#### definitions\nDefinitions of the features, protocol, port and TCP flags that appear "
-     "in the evidence, for the CICFlowMeter version that produced this data."),
-    ("caveat", "#### caveats\nLimits of what this flow record can show."),
-    ("mitigation_option", "#### mitigation_options\nCandidate mitigations for the technique of {label}. "
-     "Choose only those that fit what this alert shows."),
-)
+DEFINITIONS_HEAD = ("### DEFINITIONS\nMeaning of the features, protocol, port and TCP flags in this task, for the CICFlowMeter "
+                    "version that produced this data. Use these meanings exactly.")
+CAVEATS_HEAD = "### CAVEATS\nLimits of what a flow record can show."
+BACKGROUND_HEAD_KNOWN = ("### BACKGROUND\nBackground on {label}, the label of this alert's close precedents. It "
+                         "describes that type of attack in general, not this alert, and may not fit it.")
+BACKGROUND_HEAD_FLAGGED = ("### BACKGROUND\nBackground on {label}, the attack type of this alert's nearest "
+                           "precedents, for comparison only. It describes that type of attack in general, not this "
+                           "alert. Do not attribute its techniques or patterns to this alert.")
+SUB_MAPPING = "#### mapping\nThe ATT&CK technique(s) that the mapping table assigns to {label}."
+SUB_TECHNIQUE = "#### technique\nATT&CK description of the technique(s) of {label}."
+SUB_DETECTION = ("#### detection\nATT&CK analytics that detect this technique from network data. They say what "
+                 "defenders look for; they do not show that it happened here.")
+SUB_PATTERNS_KNOWN = (
+    "#### attack_patterns\nCAPEC attack patterns: documented ways in which attacks of this technique have been "
+    "carried out. They describe earlier attacks of this kind, not this alert. Choose the ONE pattern whose "
+    "description best matches the evidence of this alert and build the attack analysis on it. If only one pattern "
+    "is given, judge how well it matches; if none matches, say so.")
+SUB_PATTERNS_FLAGGED = (
+    "#### attack_patterns\nCAPEC attack patterns: documented ways in which attacks of {label} have been carried "
+    "out. They describe earlier attacks of that kind, not this alert. Choose the ONE pattern whose description is "
+    "closest to the evidence of this alert and compare the alert with it; this is a comparison, not a "
+    "classification.")
+MITIGATIONS_HEAD = (
+    "### SUGGESTED MITIGATIONS\nBelow are some possible mitigations for the technique(s) of {label}, from ATT&CK and "
+    "CAPEC. They address the technique in general, not this flow, and a flow record may not show the behaviour a "
+    "mitigation targets. Choose only those that the evidence of this alert supports, or state that none applies.")
 
 # --------------------------------------------------------------------------------------------------
 # Schema bao cao
 # --------------------------------------------------------------------------------------------------
+_WHY = """\
+## 2. WHY THE ALERT
+Bullets, starting with the largest contributions in [I1]. Each bullet takes one feature or observation, gives its
+contribution and direction from [I1] and its raw value from [X]{anom_hint}, and states what it means for this flow
+using its definition [K:H1-..]. For protocol and port cite [K:H2-..]; for TCP flags cite [I3], and the flag's
+definition [K:H2-FLAG-..] when it is given."""
+
 _SCHEMA_KNOWN = """\
-Produce the report in exactly this form.
+The report explains the alert, analyses the attack and recommends a response. Produce it in exactly this form.
 
-## 1. EXECUTIVE SUMMARY
-Two to four sentences: what was detected, the reference label, and whether the evidence supports it.
+## 1. SUMMARY
+Two or three sentences: what Layer 1 detected in this flow; that the reference set holds close precedents
+labelled {label}{tech_hint}; and whether the evidence is consistent with that label.
 
-## 2. ATTACK ASSESSMENT
-Attack type: <the reference label {label}, copied exactly; write UNKNOWN only if the evidence clearly contradicts it>
-Severity: <Low, Medium, High or Critical>
-Top indicators: <three feature names copied from image [I1]>
+{why}
 
-## 3. FORENSIC REASONING
-Bullets. Each bullet links one observation in the evidence ([I..], [E..]) to what it means ([K:H1-..],
-[K:H2-..]) and to the attack type ([K:B-..]). Say where the evidence and the background agree or disagree.
+## 3. ATTACK ANALYSIS
+{analysis}
 
-## 4. MITRE MAPPING
-{mitre}
-
-## 5. MITIGATIONS
+## 4. RECOMMENDED RESPONSE
 {mitig}
-
-## 6. ANALYST NOTES
-Limits of the evidence and next steps for the analyst{caveat_hint}.\
+Then one or two sentences on the limits of the evidence and what the analyst should check next{caveat_hint}.\
 """
 
 _SCHEMA_FLAGGED = """\
-Produce the report in exactly this form.
+The reference set holds no close precedent for this alert, so no attack type, technique or mitigation is
+assigned to it. Its nearest precedents are {label}; the report compares the alert with them and recommends how to
+investigate it. Produce it in exactly this form.
 
-## 1. EXECUTIVE SUMMARY
-Two to four sentences: what was detected, that the reference set holds no close precedent, and what the
-evidence shows.
+## 1. SUMMARY
+Two or three sentences: what Layer 1 detected in this flow; that the reference set holds no close precedent, so
+no attack type is assigned; that its nearest precedents are {label}; and, in one clause each, the main way it
+resembles them and the main way it departs from them.
 
-## 2. ATTACK ASSESSMENT
-Attack type: UNKNOWN
-Severity: <Low, Medium, High or Critical>
-Top indicators: <three feature names copied from image [I1]>
+{why}
 
-## 3. FORENSIC REASONING
-Bullets. Each bullet links one observation in the evidence ([I..], [E..]) to what it means ([K:H1-..],
-[K:H2-..]). Then state how this alert differs from the {label} precedents, in the gate's reasons (phi) and in
-the traffic values (x), citing the rows of table C ([C1], ...).
+## 3. ATTACK ANALYSIS
+{analysis}
 
-## 4. MITRE MAPPING
-Technique: N/A (no technique is assigned to a flagged alert).
-Assessment: <exactly one of: Variant of {label} | Different behaviour | Undetermined>
-Then two or three sentences that justify the assessment from table C{refmech_hint}. Do not name an
-attack type, technique or tactic for this alert.
-
-## 5. MITIGATIONS
-N/A: no technique is assigned to a flagged alert.
-
-## 6. ANALYST NOTES
-Limits of the evidence and next steps for the analyst{caveat_hint}.\
+## 4. RECOMMENDED RESPONSE
+Bullets: two or three investigation steps for the analyst, each tied to a similarity or difference above [C..] or
+to the evidence [X], [I..], with citations. Do not propose a mitigation. Then one or two sentences on the limits of
+the evidence{caveat_hint}.\
 """
 
 
@@ -164,6 +193,21 @@ def _fmt(v, nd=6):
     if isinstance(v, str):
         return v
     return f"{v:.{nd}g}"
+
+
+def _num(v):
+    """So cho VLM doc: khong dung dang khoa hoc (6.6e+06 -> 6602570)."""
+    return f"{v:.0f}" if abs(v) >= 1e5 else f"{v:.6g}"
+
+
+def _json_val(v):
+    if v is None:
+        return "null"
+    if isinstance(v, str):
+        return f'"{v}"'
+    if not math.isfinite(v):
+        return f'"{v}"'
+    return _num(v)
 
 
 def render_flagged_notice(lookup, k_vote=5, quantile=0.95):
@@ -176,18 +220,73 @@ def render_flagged_notice(lookup, k_vote=5, quantile=0.95):
 
 
 def render_contrast_table(table):
-    """Bang C (evidence/contrast.contrast_table) -> markdown, moi dong co ID de trich [C1]."""
+    """Bang C (evidence/contrast.contrast_table) -> markdown, moi dong co ID de trich [C1]. Hai cot so sanh do code
+    tinh; dong 'difference' dung truoc, dong 'similarity' sau."""
     def num(v):
-        return "-" if v is None else (v if isinstance(v, str) else f"{v:.6g}")
+        return "-" if v is None else (v if isinstance(v, str) else _num(v))
     n, lab = table["n_precedents"], table["label"]
-    lines = [f"Table C: this alert vs the mean of its {n} nearest {lab} precedents "
-             "(phi = SHAP contribution in log-odds; x = raw flow value).",
-             "| ID | Feature | phi alert | phi precedents | delta phi | x alert | x precedents |",
-             "|---|---|---|---|---|---|---|"]
+    lines = [f"Table C: this alert vs the mean of its {n} nearest {lab} precedents. phi = SHAP contribution in "
+             "log-odds; x = raw flow value. The columns contribution and value compare the alert with the "
+             "precedents; they are computed, not estimated. The column kind marks each row as a difference or a similarity "
+             "(similarity: the values are the same or close; for autoencoder rows, the contributions are similar).",
+             "| ID | Feature | phi alert | phi precedents | x alert | x precedents | contribution: alert vs "
+             "precedents | value: alert vs precedents | kind |",
+             "|---|---|---|---|---|---|---|---|---|"]
     for r in table["rows"]:
         lines.append(f"| {r['id']} | {r['feature']} | {r['phi_alert']:+.3f} | {r['phi_ref']:+.3f} | "
-                     f"{r['delta_phi']:+.3f} | {num(r['x_alert'])} | {num(r['x_ref'])} |")
+                     f"{num(r['x_alert'])} | {num(r['x_ref'])} | {r.get('cmp_phi', '-')} | {r.get('cmp_x', '-')} | "
+                     f"{r.get('kind', '-')} |")
     return "\n".join(lines)
+
+
+def render_flow_record(ev):
+    """Khoi [X]: p(x) + gia tri tho (JSON, don vi trong ten khoa) cua cac feature tren I1 + Protocol, Dst Port."""
+    rec = ev.get("flow_record") or []
+
+    def key(f):        # khong lap don vi da co trong ten (vd "Bwd Init Win Bytes", "Flow Bytes/s")
+        u = f.get("unit")
+        return f'{f["name"]} ({u})' if u and u.split("/")[0].split()[0] not in f["name"].lower() else f["name"]
+    items = [f'  "{key(f)}": {_json_val(f["raw_value"])}' for f in rec]
+    return (f"Layer 1 attack probability p(x) = {ev['p']:.4f} (alert threshold {ev['tau_alpha']:.4f}).\n"
+            "Raw values of this flow for the traffic features shown in [I1], with its protocol and destination port "
+            "(units in brackets):\n{\n" + ",\n".join(items) + "\n}")
+
+
+def _body(sel, contexts, cites):
+    out = []
+    for p in sel:
+        out.append(f"[K:{p['cite']}] {p['title']}\n{p['text']}")
+        cites.append(f"K:{p['cite']}")
+        contexts.append({"id": f"K:{p['cite']}", "kind": f"kb_{p['part']}", "text": p["text"]})
+    return "\n\n".join(out)
+
+
+def _kb_blocks(ps, label, flagged, contexts, cites):
+    """Cac khoi KB theo thu tu DEFINITIONS, CAVEATS, BACKGROUND, SUGGESTED MITIGATIONS. Tra (list text, co_capec)."""
+    defs = [p for p in ps if p["role"] == "definition"]
+    cav = [p for p in ps if p["role"] == "caveat"]
+    bg = [p for p in ps if p["role"] in ("attack_type_background", "nearest_background")]
+    mit = [p for p in ps if p["role"] == "mitigation_option"]
+    blocks = []
+    if defs:
+        blocks.append(DEFINITIONS_HEAD + "\n\n" + _body(defs, contexts, cites))
+    if cav:
+        blocks.append(CAVEATS_HEAD + "\n\n" + _body(cav, contexts, cites))
+    patterns = [p for p in bg if p["pid"].startswith("B-CAPEC-")]
+    if bg:
+        subs = []
+        for head, sel in ((SUB_MAPPING, [p for p in bg if p["part"] == "M"]),
+                          (SUB_TECHNIQUE, [p for p in bg if p["part"] == "B" and not
+                                           p["pid"].startswith(("B-DET-", "B-CAPEC-"))]),
+                          (SUB_DETECTION, [p for p in bg if p["pid"].startswith("B-DET-")]),
+                          (SUB_PATTERNS_FLAGGED if flagged else SUB_PATTERNS_KNOWN, patterns)):
+            if sel:
+                subs.append(head.format(label=label) + "\n\n" + _body(sel, contexts, cites))
+        blocks.append((BACKGROUND_HEAD_FLAGGED if flagged else BACKGROUND_HEAD_KNOWN).format(label=label)
+                      + "\n\n" + "\n\n".join(subs))
+    if mit and not flagged:
+        blocks.append(MITIGATIONS_HEAD.format(label=label) + "\n\n" + _body(mit, contexts, cites))
+    return blocks, bool(patterns)
 
 
 # --------------------------------------------------------------------------------------------------
@@ -206,23 +305,23 @@ def build_report_prompt(ev, kb_mode="on", kb_parts=KB_ALL_PARTS):
     """
     look = ev["lookup"]
     flagged, label = bool(look["flagged"]), look["label"]
-    use_kb = kb_mode == "on"
-    contexts, allowed = [], [i for i, _ in IMAGES]
+    images_list = images_for(ev.get("profile"))
+    contexts, allowed = [], [i for i, _ in images_list] + ["X"]
 
-    # --- bang chung cua alert --------------------------------------------------------------------
-    ev_lines = [f"Layer 1 attack probability p(x) = {ev['p']:.4f} (alert threshold {ev['tau_alpha']:.4f}).",
-                "Largest SHAP contributions (log-odds; positive pushes towards attack):"]
-    for f in ev["top_features"]:
-        raw = "" if f["raw_value"] is None else f"; raw value {_fmt(f['raw_value'])}"
-        # cot co: noi ngay o day co ma cot THUC SU chua (ten cot bi hoan vi trong ban CICFlowMeter nay)
-        hold = f" (this column holds the {f['holds']} flag of the first packet)" if f.get("holds") else ""
-        ev_lines.append(f"[{f['id']}] {f['name']}{hold}: SHAP {f['phi']:+.3f}{raw}")
-    if ev["x_facts"]:
-        ev_lines.append("Flow facts:")
-        ev_lines += [f"[{f['id']}] {f['name']} = {_fmt(f['raw_value'])}" for f in ev["x_facts"]]
-    evidence_text = "\n".join(ev_lines)
-    allowed += [f["id"] for f in ev["top_features"]] + [f["id"] for f in ev["x_facts"]]
-    contexts.append({"id": "EVIDENCE", "kind": "evidence", "text": evidence_text})
+    # --- ban ghi luong [X] + bat thuong manh [A] ---------------------------------------------------
+    record_text = render_flow_record(ev)
+    anom = ev.get("anomalies") or []
+    if anom:
+        lo, hi = (100 * q for q in ev.get("anomaly_q", (0.001, 0.999)))
+        lines = [f"Strong deviations from benign traffic (value outside the {lo:g}-{hi:g} percentile range of the "
+                 "benign training flows, on a feature whose SHAP contribution pushes towards attack):"]
+        for a in anom:
+            pct = hi if a["side"] == "above" else lo
+            lines.append(f"[{a['id']}] {a['name']} = {_fmt(a['raw_value'])}, {a['side']} the {pct:g}th percentile "
+                         f"of benign training flows ({_fmt(a['bound'])}); SHAP {a['phi']:+.3f}")
+        record_text += "\n\n" + "\n".join(lines)
+        allowed += [a["id"] for a in anom]
+    contexts.append({"id": "X", "kind": "evidence", "text": record_text})
 
     # --- ket qua tra tap R -----------------------------------------------------------------------
     if flagged:
@@ -240,48 +339,69 @@ def build_report_prompt(ev, kb_mode="on", kb_parts=KB_ALL_PARTS):
     contexts.append({"id": "LOOKUP", "kind": "lookup", "text": lookup_text})
 
     # --- doan KB -------------------------------------------------------------------------------
-    kb_text, cites = "", []
-    if use_kb:
+    blocks, cites, has_capec = [], [], False
+    if kb_mode == "on":
         parts = set(kb_parts)
         ps = [p for p in ev["kb"]["passages"] if p["part"] in parts]
-        blocks = []
-        for role, head in _BLOCKS:
-            sel = [p for p in ps if p["role"] == role]
-            if not sel:
-                continue
-            body = []
-            for p in sel:
-                body.append(f"[K:{p['cite']}] {p['title']}\n{p['text']}")
-                cites.append(f"K:{p['cite']}")
-                contexts.append({"id": f"K:{p['cite']}", "kind": f"kb_{p['part']}", "text": p["text"]})
-            blocks.append(head.format(label=label) + "\n\n" + "\n\n".join(body))
-        if blocks:
-            kb_text = ("### KNOWLEDGE BASE EXCERPTS\nCite a passage as [K:<id>], for example [K:"
-                       f"{ps[0]['cite']}].\n\n" + "\n\n".join(blocks))
+        blocks, has_capec = _kb_blocks(ps, label, flagged, contexts, cites)
     allowed += cites
-    has = {c.split("-")[0] for c in cites}       # "K:M", "K:B", "K:H1", "K:G", "K:REF"
+    has = {c.split("-")[0] for c in cites}       # "K:M", "K:B", "K:H1", "K:G"
 
     # --- schema -------------------------------------------------------------------------------
-    caveat_hint = " (cite the caveat passages [K:H3-..] or [K:H2-PORT-NOTE] where they apply)" \
-        if any(c.startswith(("K:H3-", "K:H2-PORT-NOTE")) for c in cites) else ""
+    cav = [x for x, pre in (("[K:H3-..]", "K:H3-"), ("[K:H2-PORT-NOTE]", "K:H2-PORT-NOTE"))
+           if any(c.startswith(pre) for c in cites)]
+    caveat_hint = f" (cite {' or '.join(cav)} where it applies)" if cav else ""
+    why = _WHY.format(anom_hint=" or [A..]" if anom else "")
     if flagged:
-        refmech = " and from the nearest_background passages ([K:REF-MECH-..])" if "K:REF" in has else ""
-        schema = _SCHEMA_FLAGGED.format(label=label, refmech_hint=refmech, caveat_hint=caveat_hint)
+        rows = ["Compare this alert with its nearest precedents ({label}) using table C.",
+                "- Similarities: bullets for the rows of kind \"similarity\". Give the value and what the feature "
+                "means; where the contributions differ, say so [C..][K:H1-..].",
+                "- Differences: bullets for the rows of kind \"difference\", in table order. Give both values (or "
+                "both contributions) and say which side is higher [C..]. If table C has no such rows, say that the "
+                "alert matches its precedents on every feature in the table."]
+        if has_capec:
+            rows.append("- Closest attack pattern of {label}: name the one CAPEC pattern [K:B-CAPEC-..] whose "
+                        "description is closest to this alert's evidence; say which observations match it and which "
+                        "depart from it.")
+        elif "K:B" in has:
+            rows.append("- Background: one or two bullets on whether these similarities and differences agree with "
+                        "the background of {label} [K:B-..].")
+        rows.append("- Assessment: one sentence of the form \"The alert resembles its nearest precedents ({label}) "
+                    "in ..., but departs from them in ...; the flow record alone cannot show whether it is a variant "
+                    "of {label} or a different attack.\"")
+        analysis = "\n".join(rows).format(label=label)
+        schema = _SCHEMA_FLAGGED.format(label=label, why=why, analysis=analysis, caveat_hint=caveat_hint)
     else:
-        mitre = ("Tactic and technique copied from [K:M-" + label + "], then one sentence on how the observed "
-                 "traffic fits the technique, with citations.") if "K:M" in has else \
-                ("Tactic and technique ID for the attack type named above, then one sentence on how the observed traffic "
-                 "fits it.")
-        mitig = ("Choose two to four of the mitigation options [K:G-..] that fit what this alert shows. For each "
-                 "give its identifier, then one sentence on why it fits this alert, citing the evidence.") \
-            if "K:G" in has else "Two to four ranked recommendations that fit what this alert shows."
-        schema = _SCHEMA_KNOWN.format(label=label, mitre=mitre, mitig=mitig, caveat_hint=caveat_hint)
+        bg = [x for x, pre in (("[K:M-..]", "K:M"), ("[K:B-..]", "K:B")) if pre in has]
+        bg_ids = ", ".join(bg) if bg else "not available"
+        rows = [f"- Technique: one or two bullets on how the evidence fits the ATT&CK technique of {label} as "
+                f"described in the background ({bg_ids})."]
+        if has_capec:
+            rows += ["- Closest attack pattern: name the one CAPEC pattern that best matches the evidence, with its "
+                     "ID [K:B-CAPEC-..], and say in one sentence why it was chosen.",
+                     "- Then bullets: which observations fit that pattern, and which do not fit it or cannot be "
+                     "shown by a flow record."]
+        else:
+            rows.append("- Then bullets: where the evidence and the background agree, and where they disagree or "
+                        "the flow record cannot show it.")
+        analysis = "\n".join(rows)
+        g_ex = next((c for c in cites if c.startswith("K:G-")), None)
+        mitig = ("Bullets: choose among the suggested mitigations [K:G-..] those that the evidence supports, at most "
+                 f"four. Each bullet starts with the identifier of the option, for example [{g_ex}], then one "
+                 "sentence on why it fits this alert, citing the evidence. If none applies, write one bullet saying "
+                 "so and why.") \
+            if g_ex else "Mitigations: not available (no mitigation options are given for this label)."
+        m_cite = next((c for c in cites if c.startswith("K:M-")), None)
+        tech_hint = (f" (name the ATT&CK technique, with its ID, that [{m_cite}] maps this label to)"
+                     if m_cite else "")
+        schema = _SCHEMA_KNOWN.format(label=label, tech_hint=tech_hint, why=why, analysis=analysis, mitig=mitig,
+                                      caveat_hint=caveat_hint)
 
     head = ("Layer 1 (an XGBoost gate) raised this alert. Its SHAP attribution vector was looked up in a "
             "reference set of known attack flows. Write the forensic report for this alert.")
-    images = "### IMAGES\n" + "\n".join(f"[{i}] {d}" for i, d in IMAGES)
-    user = "\n\n".join(s for s in (head, images, "### ALERT EVIDENCE\n" + evidence_text,
-                                   "### REFERENCE LOOKUP\n" + lookup_text, kb_text,
+    images = "### IMAGES\n" + "\n".join(f"[{i}] {d}" for i, d in images_list)
+    user = "\n\n".join(s for s in (head, images, "### FLOW RECORD [X]\n" + record_text,
+                                   "### REFERENCE LOOKUP\n" + lookup_text, *blocks,
                                    "### REPORT FORMAT\n" + schema) if s)
     return {"system": SYSTEM_PROMPT, "user": user, "contexts": contexts, "allowed_ids": allowed,
             "flagged": flagged, "label": label}
@@ -290,16 +410,13 @@ def build_report_prompt(ev, kb_mode="on", kb_parts=KB_ALL_PARTS):
 # --------------------------------------------------------------------------------------------------
 # Parser
 # --------------------------------------------------------------------------------------------------
-# "Attack type:" la ten truong hien tai; "Predicted class:" la ten cu, giu de doc duoc ket qua da chay
-_CLASS_RE = re.compile(r"(?:attack\s*type|predicted\s*class)\s*[::]\s*\**\s*([^\n*]+)", re.IGNORECASE)
-_SEV_RE = re.compile(r"severity\s*[::]\s*\**\s*(low|medium|high|critical)", re.IGNORECASE)
-_TOPIND_RE = re.compile(r"top\s*indicators?\s*[::]\s*\**\s*([^\n]+)", re.IGNORECASE)
 _MITRE_RE = re.compile(r"\b(T\d{4}(?:\.\d{3})?)\b")
-_TACTIC_RE = re.compile(r"tactic\s*[::]\s*\**\s*([^\n*]+)", re.IGNORECASE)
 _BRACKET_RE = re.compile(r"\[([^\[\]\n]{1,200})\]")
-_TOKEN_RE = re.compile(r"^(?:K:\s*[A-Za-z0-9_.\-]+|[IEC]\d{1,2})$")
-SECTION_NAMES = {1: "executive_summary", 2: "attack_assessment", 3: "forensic_reasoning",
-                 4: "mitre_mapping", 5: "mitigations", 6: "analyst_notes"}
+_KCITE_RE = re.compile(r"\[\s*K:[^\[\]\n]*\]")
+_TOKEN_RE = re.compile(r"^(?:K:\s*[A-Za-z0-9_.\-]+|[IECA]\d{1,2}|X)$")
+SECTION_NAMES = {1: "summary", 2: "why_the_alert", 3: "attack_analysis", 4: "recommended_response"}
+N_SECTIONS = len(SECTION_NAMES)
+_HEAD_RE = re.compile(r"^#{1,4}\s*(\d+)\.", re.MULTILINE)
 
 
 def _section(text, num):
@@ -310,8 +427,8 @@ def _section(text, num):
 
 
 def citations(text):
-    """Moi id trich dan trong text, theo thu tu xuat hien: 'I1', 'E2', 'C3', 'K:H1-Flow_Duration'.
-    Chap nhan nhieu id trong mot ngoac: [E1, K:H1-X]."""
+    """Moi id trich dan trong text, theo thu tu xuat hien: 'I1', 'X', 'C3', 'K:H1-Flow_Duration'.
+    Chap nhan nhieu id trong mot ngoac: [X, K:H1-X]."""
     out = []
     for m in _BRACKET_RE.finditer(text or ""):
         for tok in re.split(r"[,;]", m.group(1)):
@@ -321,13 +438,13 @@ def citations(text):
     return out
 
 
-_FIELD_RE = re.compile(r"^\s*[-*]?\s*\**\s*(attack type|predicted class|severity|top indicators|technique|tactic"
-                       r"|assessment)\b", re.IGNORECASE)
+# dong "truong" khong tinh vao do phu trich dan (vd "Mitigations: not available ..." khi nhan khong co doan G)
+_FIELD_RE = re.compile(r"^\s*[-*]?\s*\**\s*(mitigations?|technique|tactic)\s*:", re.IGNORECASE)
 
 
 def cited_units(text):
     """Do phu trich dan cua mot muc: tach thanh cau (theo dong / gach dau dong, roi theo dau cham), bo dong truong
-    (Attack type:, Technique:, ...) va cau qua ngan; tra (so cau, so cau co it nhat mot id)."""
+    va cau qua ngan; tra (so cau, so cau co it nhat mot id)."""
     n = cited = 0
     for line in (text or "").splitlines():
         line = line.strip()
@@ -341,62 +458,43 @@ def cited_units(text):
     return n, cited
 
 
-def parse_assessment(raw):
-    """'variant' | 'different' | 'undetermined' | None tu muc 4 (lay lan xuat hien cuoi); khong co muc 4 thi tim
-    trong ca van ban."""
-    hits = _ASSESS_RE.findall(_section(raw, 4) or raw or "")
-    if not hits:
-        return None
-    h = hits[-1].lower()
-    return "variant" if h.startswith("variant") else "different" if h.startswith("different") else "undetermined"
-
-
 def parse_report(raw, allowed_ids=None):
-    """Tach cac truong may doc duoc tu bao cao. Khong doan khi thieu: truong khong tim thay -> None + parse_error."""
-    out = {"attack_type": None, "severity": None, "top_indicators": None, "mitre_id": None, "mitre_ids": [],
-           "mitre_tactic": None, "assessment": None, "sections": {}, "n_sections": 0, "n_units": 0, "n_cited_units": 0,
+    """Tach cac phan may doc duoc tu 4 muc VLM viet.
+
+    Tra: sections (theo SECTION_NAMES), n_sections (so muc 1-4 tim thay), extra_sections (tieu de so khac 1-4),
+    citations / citations_by_section, unknown_citations (id khong co trong prompt), n_units / n_cited_units (do phu
+    trich dan tren muc 2-4, khong tinh tom tat), mitigations_chosen (doan G trich o muc 4), technique_ids (ma T####
+    VLM viet trong van ban, KHONG tinh ma nam trong ngoac trich dan [K:...]), parse_error.
+    """
+    out = {"sections": {}, "n_sections": 0, "extra_sections": [], "n_units": 0, "n_cited_units": 0,
            "citations": [], "citations_by_section": {}, "mitigations_chosen": [], "unknown_citations": [],
-           "parse_error": None}
+           "technique_ids": [], "parse_error": None}
     if not raw or not raw.strip():
         out["parse_error"] = "empty_output"
         return out
-
-    m = _CLASS_RE.search(raw)
-    if m:
-        out["attack_type"] = m.group(1).strip().strip("*`").strip()
-    else:
-        out["parse_error"] = "attack_type_not_found"
-    m = _SEV_RE.search(raw)
-    if m:
-        out["severity"] = m.group(1).capitalize()
-    m = _TOPIND_RE.search(raw)
-    if m:
-        out["top_indicators"] = m.group(1).strip().strip("*").strip()
 
     for i, name in SECTION_NAMES.items():
         s = _section(raw, i)
         if s:
             out["sections"][name] = s
             out["citations_by_section"][name] = citations(s)
+            if name != "summary":           # do phu trich dan chi tinh muc 2-4
+                n, c = cited_units(s)
+                out["n_units"] += n
+                out["n_cited_units"] += c
     out["n_sections"] = len(out["sections"])
-    if out["n_sections"] < 6:
-        out["parse_error"] = (out["parse_error"] or "") + f"|only_{out['n_sections']}_sections"
-
-    sec4 = out["sections"].get("mitre_mapping", "")
-    out["mitre_ids"] = list(dict.fromkeys(_MITRE_RE.findall(sec4)))
-    out["mitre_id"] = out["mitre_ids"][0] if out["mitre_ids"] else None
-    for name in ("forensic_reasoning", "mitre_mapping", "analyst_notes"):     # cac muc phai co trich dan
-        n, c = cited_units(out["sections"].get(name, ""))
-        out["n_units"] += n
-        out["n_cited_units"] += c
-    m = _TACTIC_RE.search(sec4)
-    if m:
-        out["mitre_tactic"] = m.group(1).strip().strip("*").strip()
-    out["assessment"] = parse_assessment(raw)
+    out["extra_sections"] = sorted({int(x) for x in _HEAD_RE.findall(raw)} - set(SECTION_NAMES))
+    errs = []
+    if out["n_sections"] < N_SECTIONS:
+        errs.append(f"only_{out['n_sections']}_sections")
+    if out["extra_sections"]:
+        errs.append("extra_sections_" + "_".join(map(str, out["extra_sections"])))
+    out["parse_error"] = "|".join(errs) or None
 
     out["citations"] = citations(raw)
+    out["technique_ids"] = list(dict.fromkeys(_MITRE_RE.findall(_KCITE_RE.sub(" ", raw))))
     out["mitigations_chosen"] = list(dict.fromkeys(
-        c for c in out["citations_by_section"].get("mitigations", []) if c.startswith("K:G-")))
+        c for c in out["citations_by_section"].get("recommended_response", []) if c.startswith("K:G-")))
     if allowed_ids is not None:
         ok = set(allowed_ids)
         out["unknown_citations"] = sorted({c for c in out["citations"] if c not in ok})

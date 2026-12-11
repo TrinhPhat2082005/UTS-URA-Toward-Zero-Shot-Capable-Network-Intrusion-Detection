@@ -1,6 +1,6 @@
 # Knowledge base build report
 
-Built 2026-11-14 | passages.jsonl sha256 `da535436d2d7cfd54c3a7b12b9416016699eecae4561b2a35977b2dab5c24a39`
+Built 2026-12-03 | passages.jsonl sha256 `4e3b18e54e1d3e9b24a701e62b64846e1588ae80097d7a8b38c378c2f7717b43`
 
 Validation: **passed** (every quote verbatim in its locked source, Borisenko key matches, coverage complete)
 
@@ -26,18 +26,19 @@ Validation: **passed** (every quote verbatim in its locked source, Borisenko key
 | distrinet-2018 | audit | page retrieved on the date in sources.lock.json | 2026-11-13 | CSECICIDS2018.html `c9edddbcba99` |
 | java8-hashmap | platform | Java SE 8 | 2026-11-13 | HashMap.html `8f718a56aa37` |
 | java8-jls | platform | Java SE 8 | 2026-11-13 | jls-4.html `f99deeffe02e` |
-| layer1-code | system | git: commit of each file recorded in sources.lock.json | 2026-11-14 | autoencoder.py `0321d6c1fd5a`; train_protocol_b.py `a873c3c549c2` |
+| layer1-code | system | git: commit of each file recorded in sources.lock.json | 2026-12-03 | autoencoder.py `0321d6c1fd5a`; train_protocol_b.py `a873c3c549c2` |
 | borisenko-2022 | mapping | published version (IEEE Xplore) | 2026-11-14 | borisenko2022.pdf `d99c624b042f` |
 | engelen-2021-doc | audit | page retrieved on the date in sources.lock.json | 2026-11-14 | extended_doc.html `770d19e58d78` |
+| cicflowmeter-distrinet | tool | git 13a061520b862d605eea746c79ca4033b30d98fc (2022-10-20) | 2026-12-03 | FlowFeature.java `3ee80c7a1502`; BasicFlow.java `6dbf93596ccf`; FlowGenerator.java `45daf2642ad7`; PacketReader.java `35d85299e45e`; ProtocolEnum.java `8e14ae358228`; LICENSE.txt `5099a535f59d`; BasicPacketInfo.java `c8cad5b40d32` |
 
 ## 2. Passages per part
 
 | part | passages | verbatim | rendered | defined | sent to VLM |
 |---|---|---|---|---|---|
-| M  label -> technique (Borisenko et al. 2022, Table II) | 14 | 0 | 14 | 0 | yes |
+| M  label -> technique (Borisenko et al. 2022, Table II) | 28 | 0 | 28 | 0 | yes |
 | B  technique knowledge (ATT&CK v20.1, CAPEC v3.9) | 19 | 16 | 3 | 0 | yes |
-| H1 feature definitions (CICFlowMeter-V3 2018) | 81 | 1 | 54 | 26 | yes |
-| H2 protocol / port / TCP flag (IANA, IETF) | 6077 | 10 | 6067 | 0 | yes |
+| H1 feature definitions (CICFlowMeter-V3 2018) | 165 | 1 | 103 | 61 | yes |
+| H2 protocol / port / TCP flag (IANA, IETF) | 6078 | 10 | 6068 | 0 | yes |
 | H3 conditional extractor artefacts | 6 | 0 | 0 | 6 | yes |
 | G  mitigation candidates (ATT&CK mitigates + CAPEC Mitigations), chosen by the VLM | 40 | 15 | 25 | 0 | yes |
 
@@ -59,6 +60,25 @@ Validation: **passed** (every quote verbatim in its locked source, Borisenko key
 | SQL_Injection | 12 SQL Injection Initial Access (TA0001) Exploit Public- Facing Application (T1190) - DVWA, sqlmap | T1190 Exploit Public-Facing Application | T1190: none | T1190: yes |
 | Infiltration | 13 Infiltration Execution (TA0002) User Execution (T1204) Malicious File (T1204.002) Dropbox, Adobe Acrobat Reader 9 Discovery (TA0007) Network Service Scanning (T1046) - Nmap, portscan | T1204.002 Malicious File, T1046 Network Service Discovery | T1204.002: none; T1046: CAPEC-300 | T1204.002: **none**; T1046: yes |
 | Bot | 14 Bot Resource Developm ent (TA0042) Acquire Infrastructur e (T1583) Botnet (T1583.005) Ares, Zeus Collection (TA0009) Screen Capture (T1113) - screenshots | T1583.005 Botnet, T1113 Screen Capture | T1583.005: none; T1113: CAPEC-648 | T1583.005: **none**; T1113: **none** |
+
+### Adapter `cicids2018_corrected` (profile `cicids2018_corrected`, extractor `cicflowmeter-distrinet`)
+
+| label | technique(s) | provenance | source row (verbatim) | basis |
+|---|---|---|---|---|
+| DoS Hulk | T1499.002 Service Exhaustion Flood | published (borisenko-2022, Table II, row 6) | 6 DoS-Hulk Impact (TA0040) Endpoint Denial of Service (T1499) Service Exhaustion Flood (T1499.002) Hulk | same tool (Hulk) and campaign as the original-release label DoS-Hulk |
+| DoS GoldenEye | T1499.002 Service Exhaustion Flood | published (borisenko-2022, Table II, row 3) | 3 DoS- GoldenEye Impact (TA0040) Endpoint Denial of Service (T1499) Service Exhaustion Flood (T1499.002) GoldenEye | same tool (GoldenEye) and campaign as DoS-GoldenEye |
+| DoS Slowloris | T1499.002 Service Exhaustion Flood | published (borisenko-2022, Table II, row 4) | 4 DoS- Slowloris Impact (TA0040) Endpoint Denial of Service (T1499) Service Exhaustion Flood (T1499.002) Slowloris | same tool (Slowloris) and campaign as DoS-Slowloris |
+| DDoS-LOIC-HTTP | T1499.002 Service Exhaustion Flood | published (borisenko-2022, Table II, row 7) | 7 DDoS attacks- LOIC- HTTP Impact (TA0040) Endpoint Denial of Service (T1499) Service Exhaustion Flood (T1499.002) LOIC | same tool (LOIC, HTTP) and campaign as DDoS attacks-LOIC-HTTP |
+| DDoS-LOIC-UDP | T1499.002 Service Exhaustion Flood | published (borisenko-2022, Table II, row 8) | 8 DDoS- LOIC- UDP Impact (TA0040) Endpoint Denial of Service (T1499) Service Exhaustion Flood (T1499.002) LOIC | same tool (LOIC, UDP) and campaign as DDOS attack-LOIC-UDP |
+| DDoS-HOIC | T1499.002 Service Exhaustion Flood | published (borisenko-2022, Table II, row 9) | 9 DDOS- HOIC Impact (TA0040) Endpoint Denial of Service (T1499) Service Exhaustion Flood (T1499.002) HOIC | same tool (HOIC) and campaign as DDOS attack-HOIC |
+| SSH-BruteForce | T1110.001 Password Guessing | published (borisenko-2022, Table II, row 2) | 2 SSH- Bruteforce Credential Access (TA0006) Brute Force (T1110) Password Guessing (T1110.001) SSH Patator | same tool (Patator, SSH) and campaign as SSH-Bruteforce |
+| Web Attack - Brute Force | T1110.001 Password Guessing | published (borisenko-2022, Table II, row 10) | 10 Brute Force - Web Credential Access (TA0006) Brute Force (T1110) Password Guessing (T1110.001) DVWA, Selenium Framework | same target (DVWA) and campaign as Brute Force -Web |
+| Web Attack - XSS | T1189 Drive-by Compromise | published (borisenko-2022, Table II, row 11) | 11 Brute Force - XSS Initial Access (TA0001) Drive-by Compromise (T1189) - DVWA, Selenium Framework | same target (DVWA) and campaign as Brute Force -XSS |
+| Web Attack - SQL | T1190 Exploit Public-Facing Application | published (borisenko-2022, Table II, row 12) | 12 SQL Injection Initial Access (TA0001) Exploit Public- Facing Application (T1190) - DVWA, sqlmap | same target (DVWA) and campaign as SQL Injection |
+| Botnet Ares | T1583.005 Botnet, T1113 Screen Capture | published (borisenko-2022, Table II, row 14) | 14 Bot Resource Developm ent (TA0042) Acquire Infrastructur e (T1583) Botnet (T1583.005) Ares, Zeus Collection (TA0009) Screen Capture (T1113) - screenshots | the row names the Ares botnet; same campaign as Bot |
+| Infiltration - NMAP Portscan | T1046 Network Service Discovery | published (borisenko-2022, Table II, row 13) | 13 Infiltration Execution (TA0002) User Execution (T1204) Malicious File (T1204.002) Dropbox, Adobe Acrobat Reader 9 Discovery (TA0007) Network Service Scanning (T1046) - Nmap, portscan | row 13 attributes T1046 to 'Nmap, portscan', the tool of this sub-label |
+| Infiltration - Dropbox Download | T1204.002 Malicious File | published (borisenko-2022, Table II, row 13) | 13 Infiltration Execution (TA0002) User Execution (T1204) Malicious File (T1204.002) Dropbox, Adobe Acrobat Reader 9 Discovery (TA0007) Network Service Scanning (T1046) - Nmap, portscan | row 13 attributes T1204.002 to 'Dropbox, Adobe Acrobat Reader 9', the tool of this sub-label |
+| Infiltration - Communication Victim Attacker | T1204.002 Malicious File | analyst (borisenko-2022, Table II, row 13) | 13 Infiltration Execution (TA0002) User Execution (T1204) Malicious File (T1204.002) Dropbox, Adobe Acrobat Reader 9 Discovery (TA0007) Network Service Scanning (T1046) - Nmap, portscan | row 13 names a tool for T1204.002 (Dropbox, Adobe Acrobat Reader 9) and for T1046 (Nmap, portscan) but none for this stage, so the choice is the analyst's: the session between victim and attacker is opened by the file executed under T1204.002; T1046 is attributed to the Nmap scan, a separate sub-label, and would describe this flow as scanning. Row 13 has no command-and-control technique; a deployment that emulated this stage would add it with provenance 'emulation'. |
 
 ### Gaps
 
@@ -363,18 +383,354 @@ Code checks that each quote exists verbatim; a reviewer checks that the sentence
 
 ### H1-ae_recon_error
 
-> Reconstruction error of the autoencoder: the mean squared error between the flow's scaled features and the autoencoder's reconstruction of them.
+> Additional input feature of the Layer 1 model, not a field of the flow record: the autoencoder's reconstruction error for the flow (mean squared error between the flow features and their reconstruction).
 
 - [layer1-code | autoencoder.py, reconstruction_error()] "return ((x - x_hat) ** 2).mean(dim=1)"
-- [layer1-code | train_protocol_b.py, AE features] "names = feats + [f"ae_latent_{i}" for i in range(AE_BOTTLENECK)] + ["ae_recon_error"]"
 
 ### H1-ae_latent
 
-> One of the 16 coordinates of the autoencoder's latent (bottleneck) layer, the layer that encodes the flow's scaled features.
+> Additional input feature of the Layer 1 model, not a field of the flow record: one coordinate of the autoencoder's bottleneck (latent) output for the flow.
 
 - [layer1-code | autoencoder.py, module docstring] "Encoder: input_dim -> 64 -> 32 -> bottleneck_dim"
-- [layer1-code | train_protocol_b.py, configuration] "AE_BOTTLENECK = 16"
-- [layer1-code | train_protocol_b.py, AE features] "names = feats + [f"ae_latent_{i}" for i in range(AE_BOTTLENECK)] + ["ae_recon_error"]"
+- [layer1-code | autoencoder.py, forward()] "z = self.encoder(x)"
+
+### H1-DN-Dst_Port
+
+> Dst Port: Destination port of the flow: the TCP or UDP destination port read from the transport header; the extractor writes 0 for ICMP flows.
+
+- [cicflowmeter-distrinet | PacketReader.java, TCP branch] "packetInfo.setDstPort(tcp.destination());"
+- [cicflowmeter-distrinet | PacketReader.java, UDP branch] "packetInfo.setDstPort(udp.destination());"
+- [cicflowmeter-distrinet | PacketReader.java, ICMP branch] "packetInfo.setDstPort(0);"
+- [cicflowmeter-distrinet | FlowFeature.java] "dst_pot("Dst Port","DPT"),"
+
+### H1-DN-Protocol
+
+> Protocol: IP protocol number of the flow: the extractor writes 1 for ICMP, 6 for TCP, 17 for UDP and 0 for any other protocol.
+
+- [cicflowmeter-distrinet | ProtocolEnum.java] "ICMP(1), TCP(6), UDP(17), DEFAULT(0);"
+- [cicflowmeter-distrinet | BasicPacketInfo.java, fields] "private ProtocolEnum protocol = ProtocolEnum.DEFAULT;"
+- [cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx()] "dump.append(getProtocol().val).append(separator);"
+- [cicflowmeter-distrinet | FlowFeature.java] "prot("Protocol","PROT"),"
+
+### H1-DN-Total_Length_of_Fwd_Packet
+
+> Total Length of Fwd Packet: Sum of the TCP or UDP payload sizes, in bytes, of the packets sent in the forward direction.
+
+- [cicflowmeter-distrinet | BasicFlow.java, firstPacket() and addPacket(), forward branch] "this.fwdPktStats.addValue((double) packet.getPayloadBytes());"
+- [cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx()] "dump.append(fwdPktStats.getSum()).append(separator);"
+- [cicflowmeter-distrinet | PacketReader.java, TCP branch] "packetInfo.setPayloadBytes(tcp.getPayloadLength());"
+- [cicflowmeter-distrinet | PacketReader.java, UDP branch] "packetInfo.setPayloadBytes(udp.getPayloadLength());"
+- [cicflowmeter-distrinet | FlowFeature.java] "tot_l_fw_pkt("Total Length of Fwd Packet","TLFwP"),"
+
+### H1-DN-Total_Length_of_Bwd_Packet
+
+> Total Length of Bwd Packet: Sum of the TCP or UDP payload sizes, in bytes, of the packets sent in the backward direction.
+
+- [cicflowmeter-distrinet | BasicFlow.java, firstPacket() and addPacket(), backward branch] "this.bwdPktStats.addValue((double) packet.getPayloadBytes());"
+- [cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx()] "dump.append(bwdPktStats.getSum()).append(separator);"
+- [cicflowmeter-distrinet | PacketReader.java, TCP branch] "packetInfo.setPayloadBytes(tcp.getPayloadLength());"
+- [cicflowmeter-distrinet | PacketReader.java, UDP branch] "packetInfo.setPayloadBytes(udp.getPayloadLength());"
+- [cicflowmeter-distrinet | FlowFeature.java] "tot_l_bw_pkt("Total Length of Bwd Packet","TLBwP"),"
+
+### H1-DN-Fwd_Packet_Length_Max
+
+> Fwd Packet Length Max: Largest TCP or UDP payload size, in bytes, among the packets sent in the forward direction; 0 when the flow has no forward packet.
+
+- [cicflowmeter-distrinet | BasicFlow.java, firstPacket() and addPacket(), forward branch] "this.fwdPktStats.addValue((double) packet.getPayloadBytes());"
+- [cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx()] "dump.append(fwdPktStats.getMax()).append(separator);"
+- [cicflowmeter-distrinet | PacketReader.java, TCP branch] "packetInfo.setPayloadBytes(tcp.getPayloadLength());"
+- [cicflowmeter-distrinet | PacketReader.java, UDP branch] "packetInfo.setPayloadBytes(udp.getPayloadLength());"
+- [cicflowmeter-distrinet | FlowFeature.java] "fw_pkt_l_max("Fwd Packet Length Max","FwPLMA"),"
+
+### H1-DN-Fwd_Packet_Length_Min
+
+> Fwd Packet Length Min: Smallest TCP or UDP payload size, in bytes, among the packets sent in the forward direction; 0 when the flow has no forward packet.
+
+- [cicflowmeter-distrinet | BasicFlow.java, firstPacket() and addPacket(), forward branch] "this.fwdPktStats.addValue((double) packet.getPayloadBytes());"
+- [cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx()] "dump.append(fwdPktStats.getMin()).append(separator);"
+- [cicflowmeter-distrinet | PacketReader.java, TCP branch] "packetInfo.setPayloadBytes(tcp.getPayloadLength());"
+- [cicflowmeter-distrinet | PacketReader.java, UDP branch] "packetInfo.setPayloadBytes(udp.getPayloadLength());"
+- [cicflowmeter-distrinet | FlowFeature.java] "fw_pkt_l_min("Fwd Packet Length Min","FwPLMI"),"
+
+### H1-DN-Fwd_Packet_Length_Mean
+
+> Fwd Packet Length Mean: Mean TCP or UDP payload size, in bytes, among the packets sent in the forward direction; 0 when the flow has no forward packet.
+
+- [cicflowmeter-distrinet | BasicFlow.java, firstPacket() and addPacket(), forward branch] "this.fwdPktStats.addValue((double) packet.getPayloadBytes());"
+- [cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx()] "dump.append(fwdPktStats.getMean()).append(separator);"
+- [cicflowmeter-distrinet | PacketReader.java, TCP branch] "packetInfo.setPayloadBytes(tcp.getPayloadLength());"
+- [cicflowmeter-distrinet | PacketReader.java, UDP branch] "packetInfo.setPayloadBytes(udp.getPayloadLength());"
+- [cicflowmeter-distrinet | FlowFeature.java] "fw_pkt_l_avg("Fwd Packet Length Mean","FwPLAG"),"
+
+### H1-DN-Fwd_Packet_Length_Std
+
+> Fwd Packet Length Std: Standard deviation of the TCP or UDP payload size, in bytes, among the packets sent in the forward direction; 0 when the flow has no forward packet.
+
+- [cicflowmeter-distrinet | BasicFlow.java, firstPacket() and addPacket(), forward branch] "this.fwdPktStats.addValue((double) packet.getPayloadBytes());"
+- [cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx()] "dump.append(fwdPktStats.getStandardDeviation()).append(separator);"
+- [cicflowmeter-distrinet | PacketReader.java, TCP branch] "packetInfo.setPayloadBytes(tcp.getPayloadLength());"
+- [cicflowmeter-distrinet | PacketReader.java, UDP branch] "packetInfo.setPayloadBytes(udp.getPayloadLength());"
+- [cicflowmeter-distrinet | FlowFeature.java] "fw_pkt_l_std("Fwd Packet Length Std","FwPLSD"),"
+
+### H1-DN-Bwd_Packet_Length_Max
+
+> Bwd Packet Length Max: Largest TCP or UDP payload size, in bytes, among the packets sent in the backward direction; 0 when the flow has no backward packet.
+
+- [cicflowmeter-distrinet | BasicFlow.java, firstPacket() and addPacket(), backward branch] "this.bwdPktStats.addValue((double) packet.getPayloadBytes());"
+- [cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx()] "dump.append(bwdPktStats.getMax()).append(separator);"
+- [cicflowmeter-distrinet | PacketReader.java, TCP branch] "packetInfo.setPayloadBytes(tcp.getPayloadLength());"
+- [cicflowmeter-distrinet | PacketReader.java, UDP branch] "packetInfo.setPayloadBytes(udp.getPayloadLength());"
+- [cicflowmeter-distrinet | FlowFeature.java] "bw_pkt_l_max("Bwd Packet Length Max","BwPLMA"),"
+
+### H1-DN-Bwd_Packet_Length_Min
+
+> Bwd Packet Length Min: Smallest TCP or UDP payload size, in bytes, among the packets sent in the backward direction; 0 when the flow has no backward packet.
+
+- [cicflowmeter-distrinet | BasicFlow.java, firstPacket() and addPacket(), backward branch] "this.bwdPktStats.addValue((double) packet.getPayloadBytes());"
+- [cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx()] "dump.append(bwdPktStats.getMin()).append(separator);"
+- [cicflowmeter-distrinet | PacketReader.java, TCP branch] "packetInfo.setPayloadBytes(tcp.getPayloadLength());"
+- [cicflowmeter-distrinet | PacketReader.java, UDP branch] "packetInfo.setPayloadBytes(udp.getPayloadLength());"
+- [cicflowmeter-distrinet | FlowFeature.java] "bw_pkt_l_min("Bwd Packet Length Min","BwPLMI"),"
+
+### H1-DN-Bwd_Packet_Length_Mean
+
+> Bwd Packet Length Mean: Mean TCP or UDP payload size, in bytes, among the packets sent in the backward direction; 0 when the flow has no backward packet.
+
+- [cicflowmeter-distrinet | BasicFlow.java, firstPacket() and addPacket(), backward branch] "this.bwdPktStats.addValue((double) packet.getPayloadBytes());"
+- [cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx()] "dump.append(bwdPktStats.getMean()).append(separator);"
+- [cicflowmeter-distrinet | PacketReader.java, TCP branch] "packetInfo.setPayloadBytes(tcp.getPayloadLength());"
+- [cicflowmeter-distrinet | PacketReader.java, UDP branch] "packetInfo.setPayloadBytes(udp.getPayloadLength());"
+- [cicflowmeter-distrinet | FlowFeature.java] "bw_pkt_l_avg("Bwd Packet Length Mean","BwPLAG"),"
+
+### H1-DN-Bwd_Packet_Length_Std
+
+> Bwd Packet Length Std: Standard deviation of the TCP or UDP payload size, in bytes, among the packets sent in the backward direction; 0 when the flow has no backward packet.
+
+- [cicflowmeter-distrinet | BasicFlow.java, firstPacket() and addPacket(), backward branch] "this.bwdPktStats.addValue((double) packet.getPayloadBytes());"
+- [cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx()] "dump.append(bwdPktStats.getStandardDeviation()).append(separator);"
+- [cicflowmeter-distrinet | PacketReader.java, TCP branch] "packetInfo.setPayloadBytes(tcp.getPayloadLength());"
+- [cicflowmeter-distrinet | PacketReader.java, UDP branch] "packetInfo.setPayloadBytes(udp.getPayloadLength());"
+- [cicflowmeter-distrinet | FlowFeature.java] "bw_pkt_l_std("Bwd Packet Length Std","BwPLSD"),"
+
+### H1-DN-Flow_Bytes_per_s
+
+> Flow Bytes/s: TCP or UDP payload bytes of the flow in both directions divided by the flow duration in seconds.
+
+- [cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx() //21] "dump.append(((double) (forwardBytes + backwardBytes)) / ((double) flowDuration / 1000000L)).append(separator);"
+- [cicflowmeter-distrinet | BasicFlow.java, firstPacket() and addPacket(), forward branch] "this.forwardBytes += packet.getPayloadBytes();"
+- [cicflowmeter-distrinet | BasicFlow.java, firstPacket() and addPacket(), backward branch] "this.backwardBytes += packet.getPayloadBytes();"
+- [cicflowmeter-distrinet | PacketReader.java, TCP branch] "packetInfo.setPayloadBytes(tcp.getPayloadLength());"
+- [cicflowmeter-distrinet | PacketReader.java, UDP branch] "packetInfo.setPayloadBytes(udp.getPayloadLength());"
+- [cicflowmeter-distrinet | FlowFeature.java] "fl_byt_s("Flow Bytes/s","FB/s"),"
+
+### H1-DN-Packet_Length_Min
+
+> Packet Length Min: Smallest TCP or UDP payload size, in bytes, among all packets of the flow in both directions.
+
+- [cicflowmeter-distrinet | BasicFlow.java, firstPacket() and addPacket()] "this.flowLengthStats.addValue((double) packet.getPayloadBytes());"
+- [cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx()] "dump.append(flowLengthStats.getMin()).append(separator);"
+- [cicflowmeter-distrinet | PacketReader.java, TCP branch] "packetInfo.setPayloadBytes(tcp.getPayloadLength());"
+- [cicflowmeter-distrinet | PacketReader.java, UDP branch] "packetInfo.setPayloadBytes(udp.getPayloadLength());"
+- [cicflowmeter-distrinet | FlowFeature.java] "pkt_len_min("Packet Length Min","PLMI"),"
+
+### H1-DN-Packet_Length_Max
+
+> Packet Length Max: Largest TCP or UDP payload size, in bytes, among all packets of the flow in both directions.
+
+- [cicflowmeter-distrinet | BasicFlow.java, firstPacket() and addPacket()] "this.flowLengthStats.addValue((double) packet.getPayloadBytes());"
+- [cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx()] "dump.append(flowLengthStats.getMax()).append(separator);"
+- [cicflowmeter-distrinet | PacketReader.java, TCP branch] "packetInfo.setPayloadBytes(tcp.getPayloadLength());"
+- [cicflowmeter-distrinet | PacketReader.java, UDP branch] "packetInfo.setPayloadBytes(udp.getPayloadLength());"
+- [cicflowmeter-distrinet | FlowFeature.java] "pkt_len_max("Packet Length Max","PLMA"),"
+
+### H1-DN-Packet_Length_Mean
+
+> Packet Length Mean: Mean TCP or UDP payload size, in bytes, among all packets of the flow in both directions.
+
+- [cicflowmeter-distrinet | BasicFlow.java, firstPacket() and addPacket()] "this.flowLengthStats.addValue((double) packet.getPayloadBytes());"
+- [cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx()] "dump.append(flowLengthStats.getMean()).append(separator);"
+- [cicflowmeter-distrinet | PacketReader.java, TCP branch] "packetInfo.setPayloadBytes(tcp.getPayloadLength());"
+- [cicflowmeter-distrinet | PacketReader.java, UDP branch] "packetInfo.setPayloadBytes(udp.getPayloadLength());"
+- [cicflowmeter-distrinet | FlowFeature.java] "pkt_len_avg("Packet Length Mean","PLAG"),"
+
+### H1-DN-Packet_Length_Std
+
+> Packet Length Std: Standard deviation of the TCP or UDP payload size, in bytes, among all packets of the flow in both directions.
+
+- [cicflowmeter-distrinet | BasicFlow.java, firstPacket() and addPacket()] "this.flowLengthStats.addValue((double) packet.getPayloadBytes());"
+- [cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx()] "dump.append(flowLengthStats.getStandardDeviation()).append(separator);"
+- [cicflowmeter-distrinet | PacketReader.java, TCP branch] "packetInfo.setPayloadBytes(tcp.getPayloadLength());"
+- [cicflowmeter-distrinet | PacketReader.java, UDP branch] "packetInfo.setPayloadBytes(udp.getPayloadLength());"
+- [cicflowmeter-distrinet | FlowFeature.java] "pkt_len_std("Packet Length Std","PLSD"),"
+
+### H1-DN-Packet_Length_Variance
+
+> Packet Length Variance: Variance of the TCP or UDP payload size, in bytes, among all packets of the flow in both directions.
+
+- [cicflowmeter-distrinet | BasicFlow.java, firstPacket() and addPacket()] "this.flowLengthStats.addValue((double) packet.getPayloadBytes());"
+- [cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx()] "dump.append(flowLengthStats.getVariance()).append(separator);"
+- [cicflowmeter-distrinet | PacketReader.java, TCP branch] "packetInfo.setPayloadBytes(tcp.getPayloadLength());"
+- [cicflowmeter-distrinet | PacketReader.java, UDP branch] "packetInfo.setPayloadBytes(udp.getPayloadLength());"
+- [cicflowmeter-distrinet | FlowFeature.java] "pkt_len_var("Packet Length Variance","PLVA"),"
+
+### H1-DN-Average_Packet_Size
+
+> Average Packet Size: Sum of the TCP or UDP payload sizes, in bytes, of all packets of the flow divided by the number of packets.
+
+- [cicflowmeter-distrinet | BasicFlow.java, firstPacket() and addPacket()] "this.flowLengthStats.addValue((double) packet.getPayloadBytes());"
+- [cicflowmeter-distrinet | BasicFlow.java, getAvgPacketSize()] "return (this.flowLengthStats.getSum() / this.packetCount());"
+- [cicflowmeter-distrinet | PacketReader.java, TCP branch] "packetInfo.setPayloadBytes(tcp.getPayloadLength());"
+- [cicflowmeter-distrinet | PacketReader.java, UDP branch] "packetInfo.setPayloadBytes(udp.getPayloadLength());"
+- [cicflowmeter-distrinet | FlowFeature.java] "pkt_size_avg("Average Packet Size","PSAG"),"
+
+### H1-DN-Fwd_Segment_Size_Avg
+
+> Fwd Segment Size Avg: Sum of the TCP or UDP payload sizes, in bytes, of the packets sent in the forward direction divided by the number of those packets; 0 when there is none.
+
+- [cicflowmeter-distrinet | BasicFlow.java, firstPacket() and addPacket(), forward branch] "this.fwdPktStats.addValue((double) packet.getPayloadBytes());"
+- [cicflowmeter-distrinet | BasicFlow.java, fAvgSegmentSize()] "return (this.fwdPktStats.getSum() / (double) this.forward.size());"
+- [cicflowmeter-distrinet | PacketReader.java, TCP branch] "packetInfo.setPayloadBytes(tcp.getPayloadLength());"
+- [cicflowmeter-distrinet | PacketReader.java, UDP branch] "packetInfo.setPayloadBytes(udp.getPayloadLength());"
+- [cicflowmeter-distrinet | FlowFeature.java] "fw_seg_avg("Fwd Segment Size Avg","FwSgAG"),"
+
+### H1-DN-Bwd_Segment_Size_Avg
+
+> Bwd Segment Size Avg: Sum of the TCP or UDP payload sizes, in bytes, of the packets sent in the backward direction divided by the number of those packets; 0 when there is none.
+
+- [cicflowmeter-distrinet | BasicFlow.java, firstPacket() and addPacket(), backward branch] "this.bwdPktStats.addValue((double) packet.getPayloadBytes());"
+- [cicflowmeter-distrinet | BasicFlow.java, bAvgSegmentSize()] "return (this.bwdPktStats.getSum() / (double) this.backward.size());"
+- [cicflowmeter-distrinet | PacketReader.java, TCP branch] "packetInfo.setPayloadBytes(tcp.getPayloadLength());"
+- [cicflowmeter-distrinet | PacketReader.java, UDP branch] "packetInfo.setPayloadBytes(udp.getPayloadLength());"
+- [cicflowmeter-distrinet | FlowFeature.java] "bw_seg_avg("Bwd Segment Size Avg","BwSgAG"),"
+
+### H1-DN-Subflow_Fwd_Packets
+
+> Subflow Fwd Packets: Number of packets sent in the forward direction divided, with integer division, by the extractor's subflow counter of the flow.
+
+- [cicflowmeter-distrinet | BasicFlow.java, getSflow_fpackets()] "return this.forward.size() / sfCount;"
+- [cicflowmeter-distrinet | FlowFeature.java] "subfl_fw_pkt("Subflow Fwd Packets","SFFwP"),"
+
+### H1-DN-Subflow_Fwd_Bytes
+
+> Subflow Fwd Bytes: Number of payload bytes sent in the forward direction divided, with integer division, by the extractor's subflow counter of the flow.
+
+- [cicflowmeter-distrinet | BasicFlow.java, getSflow_fbytes()] "return this.forwardBytes / sfCount;"
+- [cicflowmeter-distrinet | FlowFeature.java] "subfl_fw_byt("Subflow Fwd Bytes","SFFwB"),"
+
+### H1-DN-Subflow_Bwd_Packets
+
+> Subflow Bwd Packets: Number of packets sent in the backward direction divided, with integer division, by the extractor's subflow counter of the flow.
+
+- [cicflowmeter-distrinet | BasicFlow.java, getSflow_bpackets()] "return this.backward.size() / sfCount;"
+- [cicflowmeter-distrinet | FlowFeature.java] "subfl_bw_pkt("Subflow Bwd Packets","SFBwP"),"
+
+### H1-DN-Subflow_Bwd_Bytes
+
+> Subflow Bwd Bytes: Number of payload bytes sent in the backward direction divided, with integer division, by the extractor's subflow counter of the flow.
+
+- [cicflowmeter-distrinet | BasicFlow.java, getSflow_bbytes()] "return this.backwardBytes / sfCount;"
+- [cicflowmeter-distrinet | FlowFeature.java] "subfl_bw_byt("Subflow Bwd Bytes","SFBwB"),"
+
+### H1-DN-FWD_Init_Win_Bytes
+
+> FWD Init Win Bytes: Value of the TCP window field in the flow's first packet when that packet is sent in the forward direction; 0 when the first packet is backward or carries no TCP header.
+
+- [cicflowmeter-distrinet | BasicFlow.java, fields] "private int Init_Win_bytes_forward = 0;"
+- [cicflowmeter-distrinet | BasicFlow.java, firstPacket(), forward test] "if (Arrays.equals(this.src, packet.getSrc())) {"
+- [cicflowmeter-distrinet | BasicFlow.java, firstPacket(), forward branch] "Init_Win_bytes_forward = packet.getTCPWindow();"
+- [cicflowmeter-distrinet | PacketReader.java, TCP branch] "packetInfo.setTCPWindow(tcp.window());"
+- [cicflowmeter-distrinet | BasicPacketInfo.java, fields] "private int TCPWindow=0;"
+- [cicflowmeter-distrinet | FlowFeature.java] "fw_win_byt("FWD Init Win Bytes","FwWB"),"
+
+### H1-DN-Bwd_Init_Win_Bytes
+
+> Bwd Init Win Bytes: Value of the TCP window field in the most recent packet sent in the backward direction; 0 when the flow has no backward packet or the packet carries no TCP header.
+
+- [cicflowmeter-distrinet | BasicFlow.java, addPacket(), backward branch] "Init_Win_bytes_backward = packet.getTCPWindow();"
+- [cicflowmeter-distrinet | BasicFlow.java, fields] "private int Init_Win_bytes_backward = 0;"
+- [cicflowmeter-distrinet | BasicPacketInfo.java, fields] "private int TCPWindow=0;"
+- [cicflowmeter-distrinet | FlowFeature.java] "bw_win_byt("Bwd Init Win Bytes","BwWB"),"
+
+### H1-DN-Fwd_Act_Data_Pkts
+
+> Fwd Act Data Pkts: Number of packets sent in the forward direction that carry at least one byte of TCP or UDP payload, not counting the flow's first packet (the extractor counts them only for packets added after the first).
+
+- [cicflowmeter-distrinet | BasicFlow.java, addPacket(), forward branch] "if (packet.getPayloadBytes() >= 1) {"
+- [cicflowmeter-distrinet | BasicFlow.java, addPacket(), forward branch] "this.Act_data_pkt_forward++;"
+- [cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx() //76] "dump.append(Act_data_pkt_forward).append(separator);"
+- [cicflowmeter-distrinet | PacketReader.java, TCP branch] "packetInfo.setPayloadBytes(tcp.getPayloadLength());"
+- [cicflowmeter-distrinet | PacketReader.java, UDP branch] "packetInfo.setPayloadBytes(udp.getPayloadLength());"
+- [cicflowmeter-distrinet | FlowFeature.java] "Fw_act_pkt("Fwd Act Data Pkts","FwAP"),"
+
+### H1-DN-Fwd_Seg_Size_Min
+
+> Fwd Seg Size Min: Smallest TCP or UDP header size, in bytes, among the packets sent in the forward direction. The running minimum takes the header size of the flow's first packet as its starting value only when that packet is forward.
+
+- [cicflowmeter-distrinet | BasicFlow.java, fields] "private long min_seg_size_forward;"
+- [cicflowmeter-distrinet | BasicFlow.java, firstPacket(), forward test] "if (Arrays.equals(this.src, packet.getSrc())) {"
+- [cicflowmeter-distrinet | BasicFlow.java, firstPacket(), forward branch] "this.min_seg_size_forward = packet.getHeaderBytes();"
+- [cicflowmeter-distrinet | BasicFlow.java, addPacket(), forward branch] "this.min_seg_size_forward = Math.min(packet.getHeaderBytes(), this.min_seg_size_forward);"
+- [cicflowmeter-distrinet | PacketReader.java, TCP branch] "packetInfo.setHeaderBytes(tcp.getHeaderLength());"
+- [cicflowmeter-distrinet | PacketReader.java, UDP branch] "packetInfo.setHeaderBytes(udp.getHeaderLength());"
+- [cicflowmeter-distrinet | FlowFeature.java] "fw_seg_min("Fwd Seg Size Min","FwSgMI"),"
+
+### H1-DN-Fwd_RST_Flags
+
+> Fwd RST Flags: Number of packets sent in the forward direction with the RST flag set, not counting the flow's first packet (the extractor counts RST flags only for packets added after the first).
+
+- [cicflowmeter-distrinet | FlowFeature.java, //41] "fw_rst_flag("Fwd RST Flags", "FwRST"),"
+- [cicflowmeter-distrinet | BasicFlow.java, addPacket(), forward branch] "this.fRST_cnt++;"
+- [cicflowmeter-distrinet | FlowFeature.java] "fw_rst_flag("Fwd RST Flags", "FwRST"),"
+
+### H1-DN-Bwd_RST_Flags
+
+> Bwd RST Flags: Number of packets sent in the backward direction with the RST flag set, not counting the flow's first packet (the extractor counts RST flags only for packets added after the first).
+
+- [cicflowmeter-distrinet | FlowFeature.java, //42] "bw_rst_flag("Bwd RST Flags", "BwRST"),"
+- [cicflowmeter-distrinet | BasicFlow.java, addPacket(), backward branch] "this.bRST_cnt++;"
+- [cicflowmeter-distrinet | FlowFeature.java] "bw_rst_flag("Bwd RST Flags", "BwRST"),"
+
+### H1-DN-ICMP_Code
+
+> ICMP Code: ICMP code of the flow's first packet; -1 when the flow is not ICMP.
+
+- [cicflowmeter-distrinet | PacketReader.java, ICMP branch] "packetInfo.setIcmpCode(icmp.code());"
+- [cicflowmeter-distrinet | BasicFlow.java, firstPacket()] "this.icmpCode = packet.getIcmpCode();"
+- [cicflowmeter-distrinet | BasicPacketInfo.java, fields] "private int icmpCode = -1;"
+- [cicflowmeter-distrinet | FlowFeature.java] "icmp_code("ICMP Code", "IcmpC"),"
+
+### H1-DN-ICMP_Type
+
+> ICMP Type: ICMP type of the flow's first packet; -1 when the flow is not ICMP.
+
+- [cicflowmeter-distrinet | PacketReader.java, ICMP branch] "packetInfo.setIcmpType(icmp.type());"
+- [cicflowmeter-distrinet | BasicFlow.java, firstPacket()] "this.icmpType = packet.getIcmpType();"
+- [cicflowmeter-distrinet | BasicPacketInfo.java, fields] "private int icmpType = -1;"
+- [cicflowmeter-distrinet | FlowFeature.java] "icmp_type("ICMP Type", "IcmpT"),"
+
+### H1-DN-Total_TCP_Flow_Time
+
+> Total TCP Flow Time: For a TCP flow, the time in microseconds from the start of its TCP connection to the end of this flow: the durations of the earlier flows of the same connection, the gaps between them, and the duration of this flow. 0 for other protocols.
+
+- [cicflowmeter-distrinet | FlowGenerator.java, flow finished] "currDuration += flow.getFlowDuration();"
+- [cicflowmeter-distrinet | FlowGenerator.java, next flow of the same connection] "currDuration += (currentTimestamp - flow.getLastSeen());"
+- [cicflowmeter-distrinet | FlowGenerator.java, flow finished] "if (flow.getProtocol() == ProtocolEnum.TCP) {"
+- [cicflowmeter-distrinet | BasicFlow.java, constructor] "this.cumulativeTcpConnectionDuration = 0L;"
+- [cicflowmeter-distrinet | PacketReader.java, timestamps] "packetInfo.setTimeStamp(packet.getCaptureHeader().timestampInMicros());"
+- [cicflowmeter-distrinet | FlowFeature.java] "cum_tcp_time("Total TCP Flow Time", "TTFT"),"
+
+### H1-DN-DIRECTION
+
+> Forward is the direction from the flow's source to its destination, backward the reverse. The source is the sender of the flow's first packet, except for a TCP flow that the extractor opens to continue an earlier flow of the same connection (the earlier flow reached the flow timeout, or had terminated and the new packet carries both SYN and ACK): that flow keeps the earlier flow's source and destination, so its first packet can be sent in the backward direction.
+
+- [cicflowmeter-distrinet | BasicFlow.java, firstPacket()] "this.src = packet.getSrc();"
+- [cicflowmeter-distrinet | BasicFlow.java, constructor] "this.src = flowSrc;"
+- [cicflowmeter-distrinet | FlowGenerator.java, flow finished] "if ((currentTimestamp - flow.getFlowStartTime()) > flowTimeOut ||"
+- [cicflowmeter-distrinet | FlowGenerator.java, flow finished] "((flow.getTcpFlowState() == TcpFlowState.READY_FOR_TERMINATION) && packet.hasFlagSYN())) {"
+- [cicflowmeter-distrinet | FlowGenerator.java, new flow, direction of the packet] "if (((flow.getTcpFlowState() == TcpFlowState.READY_FOR_TERMINATION) && packet.hasFlagSYN() && !packet.hasFlagACK())"
+- [cicflowmeter-distrinet | FlowGenerator.java, new flow, direction of the packet] "|| packet.getProtocol() != ProtocolEnum.TCP) {"
+- [cicflowmeter-distrinet | FlowGenerator.java, new flow of the same connection] "BasicFlow newFlow = new BasicFlow(bidirectional,packet,flow.getSrc(),flow.getDst(),flow.getSrcPort(),"
+- [cicflowmeter-distrinet | FlowGenerator.java, new flow of the same connection] "maintain the same source and destination information as the previous flow"
 
 ### H3-NOPAYLOAD
 
@@ -507,6 +863,144 @@ Each is verbatim in its locked source (and in the file named by its locator).
 
 | source | locator | quote |
 |---|---|---|
+| cicflowmeter-distrinet | FlowFeature.java | `CWR_cnt("CWR Flag Count","CWRCT"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `Fw_act_pkt("Fwd Act Data Pkts","FwAP"),` |
+| cicflowmeter-distrinet | ProtocolEnum.java | `ICMP(1), TCP(6), UDP(17), DEFAULT(0);` |
+| cicflowmeter-distrinet | BasicFlow.java, addPacket(), backward branch | `Init_Win_bytes_backward = packet.getTCPWindow();` |
+| cicflowmeter-distrinet | BasicFlow.java, firstPacket(), forward branch | `Init_Win_bytes_forward = packet.getTCPWindow();` |
+| cicflowmeter-distrinet | FlowFeature.java | `ack_cnt("ACK Flag Count","ACKCT"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `atv_avg("Active Mean","AcAG"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `atv_max("Active Max","AcMA"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `atv_min("Active Min","AcMI"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `atv_std("Active Std","AcSD"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `bw_blk_rate_avg("Bwd Bulk Rate Avg","BwBRAG"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `bw_byt_blk_avg("Bwd Bytes/Bulk Avg","BwB/BAG"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `bw_hdr_len("Bwd Header Length","BwHL"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `bw_iat_avg("Bwd IAT Mean","BwIATAG"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `bw_iat_max("Bwd IAT Max","BwIATMA"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `bw_iat_min("Bwd IAT Min","BwIATMI"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `bw_iat_std("Bwd IAT Std","BwIATSD"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `bw_iat_tot("Bwd IAT Total","BwIATTO"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `bw_pkt_blk_avg("Bwd Packet/Bulk Avg","BwP/BAG"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `bw_pkt_l_avg("Bwd Packet Length Mean","BwPLAG"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `bw_pkt_l_max("Bwd Packet Length Max","BwPLMA"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `bw_pkt_l_min("Bwd Packet Length Min","BwPLMI"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `bw_pkt_l_std("Bwd Packet Length Std","BwPLSD"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `bw_pkt_s("Bwd Packets/s","Bwp/s"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `bw_psh_flag("Bwd PSH Flags","BwPSH"),` |
+| cicflowmeter-distrinet | FlowFeature.java, //42 | `bw_rst_flag("Bwd RST Flags", "BwRST"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `bw_seg_avg("Bwd Segment Size Avg","BwSgAG"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `bw_urg_flag("Bwd URG Flags","BwURG"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `bw_win_byt("Bwd Init Win Bytes","BwWB"),` |
+| cicflowmeter-distrinet | FlowGenerator.java, flow finished | `currDuration += flow.getFlowDuration();` |
+| cicflowmeter-distrinet | FlowFeature.java | `down_up_ratio("Down/Up Ratio","D/URO"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `dst_pot("Dst Port","DPT"),` |
+| cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx() //76 | `dump.append(Act_data_pkt_forward).append(separator);` |
+| cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx() | `dump.append(bwdPktStats.getMax()).append(separator);` |
+| cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx() | `dump.append(bwdPktStats.getMean()).append(separator);` |
+| cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx() | `dump.append(bwdPktStats.getMin()).append(separator);` |
+| cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx() | `dump.append(bwdPktStats.getStandardDeviation()).append(separator);` |
+| cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx() | `dump.append(bwdPktStats.getSum()).append(separator);` |
+| cicflowmeter-distrinet | BasicFlow.java, CSV output //59 | `dump.append(flagCounts.get("ECE").value).append(separator);` |
+| cicflowmeter-distrinet | BasicFlow.java, CSV output //52 | `dump.append(flagCounts.get("FIN").value).append(separator);` |
+| cicflowmeter-distrinet | BasicFlow.java, CSV output //53 | `dump.append(flagCounts.get("SYN").value).append(separator);` |
+| cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx() | `dump.append(flowLengthStats.getMax()).append(separator);` |
+| cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx() | `dump.append(flowLengthStats.getMean()).append(separator);` |
+| cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx() | `dump.append(flowLengthStats.getMin()).append(separator);` |
+| cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx() | `dump.append(flowLengthStats.getStandardDeviation()).append(separator);` |
+| cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx() | `dump.append(flowLengthStats.getVariance()).append(separator);` |
+| cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx() | `dump.append(fwdPktStats.getMax()).append(separator);` |
+| cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx() | `dump.append(fwdPktStats.getMean()).append(separator);` |
+| cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx() | `dump.append(fwdPktStats.getMin()).append(separator);` |
+| cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx() | `dump.append(fwdPktStats.getStandardDeviation()).append(separator);` |
+| cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx() | `dump.append(fwdPktStats.getSum()).append(separator);` |
+| cicflowmeter-distrinet | BasicFlow.java, dumpFlowBasedFeaturesEx() | `dump.append(getProtocol().val).append(separator);` |
+| cicflowmeter-distrinet | FlowFeature.java | `ece_cnt("ECE Flag Count","ECECT"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `fin_cnt("FIN Flag Count","FINCT"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `fl_byt_s("Flow Bytes/s","FB/s"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `fl_dur("Flow Duration","DUR"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `fl_iat_avg("Flow IAT Mean","FLIATAG"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `fl_iat_max("Flow IAT Max","FLIATMA"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `fl_iat_min("Flow IAT Min","FLIATMI"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `fl_iat_std("Flow IAT Std","FLIATSD"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `fl_pkt_s("Flow Packets/s","FP/s"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `fw_blk_rate_avg("Fwd Bulk Rate Avg","FwBRAG"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `fw_byt_blk_avg("Fwd Bytes/Bulk Avg","FwB/BAG"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `fw_hdr_len("Fwd Header Length","FwHL"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `fw_iat_avg("Fwd IAT Mean","FwIATAG"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `fw_iat_max("Fwd IAT Max","FwIATMA"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `fw_iat_min("Fwd IAT Min","FwIATMI"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `fw_iat_std("Fwd IAT Std","FwIATSD"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `fw_iat_tot("Fwd IAT Total","FwIATTO"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `fw_pkt_blk_avg("Fwd Packet/Bulk Avg","FwP/BAG"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `fw_pkt_l_avg("Fwd Packet Length Mean","FwPLAG"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `fw_pkt_l_max("Fwd Packet Length Max","FwPLMA"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `fw_pkt_l_min("Fwd Packet Length Min","FwPLMI"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `fw_pkt_l_std("Fwd Packet Length Std","FwPLSD"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `fw_pkt_s("Fwd Packets/s","FwP/s"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `fw_psh_flag("Fwd PSH Flags","FwPSH"),` |
+| cicflowmeter-distrinet | FlowFeature.java, //41 | `fw_rst_flag("Fwd RST Flags", "FwRST"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `fw_seg_avg("Fwd Segment Size Avg","FwSgAG"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `fw_seg_min("Fwd Seg Size Min","FwSgMI"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `fw_urg_flag("Fwd URG Flags","FwURG"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `fw_win_byt("FWD Init Win Bytes","FwWB"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `icmp_code("ICMP Code", "IcmpC"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `icmp_type("ICMP Type", "IcmpT"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `idl_avg("Idle Mean","IlAG"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `idl_max("Idle Max","IlMA"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `idl_min("Idle Min","IlMI"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `idl_std("Idle Std","IlSD"),` |
+| cicflowmeter-distrinet | BasicFlow.java, firstPacket(), forward test | `if (Arrays.equals(this.src, packet.getSrc())) {` |
+| cicflowmeter-distrinet | PacketReader.java, ICMP branch | `packetInfo.setDstPort(0);` |
+| cicflowmeter-distrinet | PacketReader.java, TCP branch | `packetInfo.setDstPort(tcp.destination());` |
+| cicflowmeter-distrinet | PacketReader.java, UDP branch | `packetInfo.setDstPort(udp.destination());` |
+| cicflowmeter-distrinet | PacketReader.java, TCP branch | `packetInfo.setHeaderBytes(tcp.getHeaderLength());` |
+| cicflowmeter-distrinet | PacketReader.java, UDP branch | `packetInfo.setHeaderBytes(udp.getHeaderLength());` |
+| cicflowmeter-distrinet | PacketReader.java, ICMP branch | `packetInfo.setIcmpCode(icmp.code());` |
+| cicflowmeter-distrinet | PacketReader.java, ICMP branch | `packetInfo.setIcmpType(icmp.type());` |
+| cicflowmeter-distrinet | PacketReader.java, TCP branch | `packetInfo.setPayloadBytes(tcp.getPayloadLength());` |
+| cicflowmeter-distrinet | PacketReader.java, UDP branch | `packetInfo.setPayloadBytes(udp.getPayloadLength());` |
+| cicflowmeter-distrinet | PacketReader.java, TCP branch | `packetInfo.setTCPWindow(tcp.window());` |
+| cicflowmeter-distrinet | PacketReader.java, timestamps | `packetInfo.setTimeStamp(packet.getCaptureHeader().timestampInMicros());` |
+| cicflowmeter-distrinet | FlowFeature.java | `pkt_len_avg("Packet Length Mean","PLAG"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `pkt_len_max("Packet Length Max","PLMA"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `pkt_len_min("Packet Length Min","PLMI"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `pkt_len_std("Packet Length Std","PLSD"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `pkt_len_var("Packet Length Variance","PLVA"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `pkt_size_avg("Average Packet Size","PSAG"),` |
+| cicflowmeter-distrinet | BasicPacketInfo.java, fields | `private int TCPWindow=0;` |
+| cicflowmeter-distrinet | BasicFlow.java, fields | `private long min_seg_size_forward;` |
+| cicflowmeter-distrinet | FlowFeature.java | `prot("Protocol","PROT"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `pst_cnt("PSH Flag Count","PSHCT"),` |
+| cicflowmeter-distrinet | BasicFlow.java, getAvgPacketSize() | `return (this.flowLengthStats.getSum() / this.packetCount());` |
+| cicflowmeter-distrinet | BasicFlow.java, getSflow_bpackets() | `return this.backward.size() / sfCount;` |
+| cicflowmeter-distrinet | BasicFlow.java, getSflow_bbytes() | `return this.backwardBytes / sfCount;` |
+| cicflowmeter-distrinet | BasicFlow.java, getSflow_fpackets() | `return this.forward.size() / sfCount;` |
+| cicflowmeter-distrinet | BasicFlow.java, getSflow_fbytes() | `return this.forwardBytes / sfCount;` |
+| cicflowmeter-distrinet | FlowFeature.java | `rst_cnt("RST Flag Count","RSTCT"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `subfl_bw_byt("Subflow Bwd Bytes","SFBwB"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `subfl_bw_pkt("Subflow Bwd Packets","SFBwP"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `subfl_fw_byt("Subflow Fwd Bytes","SFFwB"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `subfl_fw_pkt("Subflow Fwd Packets","SFFwP"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `syn_cnt("SYN Flag Count","SYNCT"),` |
+| cicflowmeter-distrinet | BasicFlow.java, addPacket(), forward branch | `this.Act_data_pkt_forward++;` |
+| cicflowmeter-distrinet | BasicFlow.java, addPacket(), backward branch | `this.bRST_cnt++;` |
+| cicflowmeter-distrinet | BasicFlow.java, firstPacket() and addPacket(), backward branch | `this.backwardBytes += packet.getPayloadBytes();` |
+| cicflowmeter-distrinet | BasicFlow.java, firstPacket() and addPacket(), backward branch | `this.bwdPktStats.addValue((double) packet.getPayloadBytes());` |
+| cicflowmeter-distrinet | BasicFlow.java, constructor | `this.cumulativeTcpConnectionDuration = 0L;` |
+| cicflowmeter-distrinet | BasicFlow.java, addPacket(), forward branch | `this.fRST_cnt++;` |
+| cicflowmeter-distrinet | BasicFlow.java, firstPacket() and addPacket() | `this.flowLengthStats.addValue((double) packet.getPayloadBytes());` |
+| cicflowmeter-distrinet | BasicFlow.java, firstPacket() and addPacket(), forward branch | `this.forwardBytes += packet.getPayloadBytes();` |
+| cicflowmeter-distrinet | BasicFlow.java, firstPacket() and addPacket(), forward branch | `this.fwdPktStats.addValue((double) packet.getPayloadBytes());` |
+| cicflowmeter-distrinet | BasicFlow.java, firstPacket() | `this.icmpCode = packet.getIcmpCode();` |
+| cicflowmeter-distrinet | BasicFlow.java, firstPacket() | `this.icmpType = packet.getIcmpType();` |
+| cicflowmeter-distrinet | BasicFlow.java, addPacket(), forward branch | `this.min_seg_size_forward = Math.min(packet.getHeaderBytes(), this.min_seg_size_forward);` |
+| cicflowmeter-distrinet | BasicFlow.java, firstPacket(), forward branch | `this.min_seg_size_forward = packet.getHeaderBytes();` |
+| cicflowmeter-distrinet | BasicFlow.java, constructor | `this.src = flowSrc;` |
+| cicflowmeter-distrinet | BasicFlow.java, firstPacket() | `this.src = packet.getSrc();` |
+| cicflowmeter-distrinet | FlowFeature.java | `tot_bw_pkt("Total Bwd packets","TBwP"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `tot_fw_pkt("Total Fwd Packet","TFwP"),` |
+| cicflowmeter-distrinet | FlowFeature.java | `urg_cnt("URG Flag Count","URGCT"),` |
 | cicflowmeter-readme | FlowFeature.java, feature //56 | `CWR_cnt("CWR Flag Count","CWRCT"` |
 | cicflowmeter-readme | FlowFeature.java, feature //75 | `Fw_act_pkt("Fwd Act Data Pkts","FwAP"` |
 | cicflowmeter-readme | FlowFeature.java, feature //54 | `ack_cnt("ACK Flag Count","ACKCT"` |
@@ -691,4 +1185,4 @@ Each is verbatim in its locked source (and in the file named by its locator).
 | cicflowmeter-src-2018 | FlowFeature.java, feature //55 | `urg_cnt("URG Flag Cnt","URGCT"` |
 | cicflowmeter-src-2018 | FlowGenerator.java, addPacket() | `}else if(packet.hasFlagFIN()){` |
 | cicflowmeter-src-2018-06 | BasicFlow.java, CSV row writer | `dump.append(flagCounts.get("FIN").value).append(separator); //50 dump.append(flagCounts.get("SYN").value).append(separator); //51` |
-| layer1-code | train_protocol_b.py, configuration | `AE_BOTTLENECK = 16` |
+| layer1-code | autoencoder.py, forward() | `z = self.encoder(x)` |

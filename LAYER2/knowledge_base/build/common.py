@@ -105,13 +105,14 @@ CELL_SEP = " ¦ "      # ranh gioi o bang HTML: trich dan khong duoc vuot qua da
 def normalize(text):
     """Chuan hoa de so nguyen van (ap dung NHU NHAU cho trich dan va nguon):
     NFKC; bo '(Citation: ...)', link markdown '[x](url)' -> 'x' va the <code> cua ATT&CK; gop khoang trang;
-    bo khoang trang truoc dau cau (sinh ra khi go the HTML)."""
+    bo khoang trang truoc dau cau (sinh ra khi go the HTML) khi sau dau cau la khoang trang, dau cau hoac het chuoi
+    (giu " .doc", " .pdf" nguyen van)."""
     text = unicodedata.normalize("NFKC", text)
     text = _CITATION.sub("", text)
     text = _MDLINK.sub(r"\1", text)
     text = re.sub(r"</?code>", "", text)
     text = re.sub(r"\s+", " ", text)
-    return re.sub(r" ([,.;:)])", r"\1", text).strip()
+    return re.sub(r" ([,.;:)])(?=[\s,.;:)]|$)", r"\1", text).strip()
 
 
 def _html_text(raw):

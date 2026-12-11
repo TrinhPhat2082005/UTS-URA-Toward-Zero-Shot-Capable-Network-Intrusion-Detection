@@ -196,7 +196,7 @@
     "commit": "db4dd4239b9a9b95ca6715e3210eeeeb549910d4"
    }
   },
-  "retrieved": "2026-11-14"
+  "retrieved": "2026-12-03"
  },
  "java8-jls": {
   "version": "Java SE 8",
@@ -290,5 +290,46 @@
    }
   },
   "retrieved": "2026-11-14"
+ },
+ "cicflowmeter-distrinet": {
+  "version": "git 13a061520b862d605eea746c79ca4033b30d98fc (2022-10-20)",
+  "files": {
+   "FlowFeature.java": {
+    "url": "https://raw.githubusercontent.com/GintsEngelen/CICFlowMeter/13a061520b862d605eea746c79ca4033b30d98fc/src/main/java/cic/cs/unb/ca/jnetpcap/FlowFeature.java",
+    "sha256": "3ee80c7a1502550e708e67dbe7c891b0b19b718e8761d21d5d065e10d8e66802",
+    "bytes": 7712
+   },
+   "BasicFlow.java": {
+    "url": "https://raw.githubusercontent.com/GintsEngelen/CICFlowMeter/13a061520b862d605eea746c79ca4033b30d98fc/src/main/java/cic/cs/unb/ca/jnetpcap/BasicFlow.java",
+    "sha256": "6dbf93596ccf5c1d2bc0bf87a753ad0b0b16fa0aecf77ec1e12c2782dba28a2b",
+    "bytes": 47341
+   },
+   "FlowGenerator.java": {
+    "url": "https://raw.githubusercontent.com/GintsEngelen/CICFlowMeter/13a061520b862d605eea746c79ca4033b30d98fc/src/main/java/cic/cs/unb/ca/jnetpcap/FlowGenerator.java",
+    "sha256": "45daf2642ad7b5b1e05e6e3bbf4d0881272561d018c5baeb1deea7056525e18a",
+    "bytes": 14612
+   },
+   "PacketReader.java": {
+    "url": "https://raw.githubusercontent.com/GintsEngelen/CICFlowMeter/13a061520b862d605eea746c79ca4033b30d98fc/src/main/java/cic/cs/unb/ca/jnetpcap/PacketReader.java",
+    "sha256": "35d85299e45e0814090077d049dfac69656d209b2f79b09feb672a3b7c17f2ef",
+    "bytes": 15930
+   },
+   "ProtocolEnum.java": {
+    "url": "https://raw.githubusercontent.com/GintsEngelen/CICFlowMeter/13a061520b862d605eea746c79ca4033b30d98fc/src/main/java/cic/cs/unb/ca/jnetpcap/ProtocolEnum.java",
+    "sha256": "8e14ae3582288a4d5fa8f78b18b2982df0ccdf1599dd3e1de66f21b761afd0ec",
+    "bytes": 211
+   },
+   "LICENSE.txt": {
+    "url": "https://raw.githubusercontent.com/GintsEngelen/CICFlowMeter/13a061520b862d605eea746c79ca4033b30d98fc/LICENSE.txt",
+    "sha256": "5099a535f59dec981beff65cca70d20880fac91784e29a8aa40f5ac4021c4328",
+    "bytes": 2566
+   },
+   "BasicPacketInfo.java": {
+    "url": "https://raw.githubusercontent.com/GintsEngelen/CICFlowMeter/13a061520b862d605eea746c79ca4033b30d98fc/src/main/java/cic/cs/unb/ca/jnetpcap/BasicPacketInfo.java",
+    "sha256": "c8cad5b40d3271ff88a967e2ef0a471fbfc73292c10384d280418d2f318e3949",
+    "bytes": 5718
+   }
+  },
+  "retrieved": "2026-12-03"
  }
 }

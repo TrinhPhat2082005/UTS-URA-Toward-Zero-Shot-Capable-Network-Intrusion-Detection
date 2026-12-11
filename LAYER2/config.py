@@ -129,7 +129,8 @@ KB_STRICT = True                                 # thieu doan M/B/H1/H3 -> dung 
 # --------------------------------------------------------------------------
 VLM_MODEL_ID = "Qwen/Qwen2.5-VL-7B-Instruct"
 VLM_LOAD_4BIT = True
-VLM_MAX_NEW_TOKENS = 1280         # bao cao 6 muc co trich dan o moi cau + muc Mitigations co ly do
+VLM_MAX_NEW_TOKENS = 1536         # v8: 1280 cat cut 1/70 bao cao (kaggle_v7 kn_11)
+VLM_SUPPRESS_CJK = True           # v8: cam token chua ky tu CJK (kaggle_v7: 7/70 bao cao lot duoi "流向。")
 
 # Gioi han vision token moi anh (don vi: so patch 28x28).
 #
@@ -144,7 +145,8 @@ VLM_TEMPERATURE = 0.0             # greedy: bo nhieu tu sampling khi do lai verd
 # Bat logprob de lay confidence tu model thay vi de model tu khai.
 # Ly do: do lai cac run cu (v6/v7/v13) cho thay confidence tu khai gan nhu luon
 # = 0.9 bat ke dung sai, nen khong quet duoc threshold nao ca.
-VLM_RETURN_LOGPROBS = True
+# 2026-12-08: tat. Logprob do token dau cua truong "Attack type"; bao cao 4 muc khong con truong nay (luon None).
+VLM_RETURN_LOGPROBS = False
 
 # --------------------------------------------------------------------------
 # Lay mau danh gia

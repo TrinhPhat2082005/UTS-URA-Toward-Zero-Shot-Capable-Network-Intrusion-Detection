@@ -1,7 +1,7 @@
 """Anh SHAP waterfall cua mot alert (anh 1 trong 5 anh gui VLM; 4 anh con lai o plot_flow.py)."""
 
 
-def save_waterfall(shap_vector, model_input, feature_names, proba, out_png):
+def save_waterfall(shap_vector, model_input, feature_names, proba, out_png, base_value=0.0):
     """Ve waterfall 12 dong dong gop lon nhat va luu ra out_png.
 
     Args:
@@ -10,6 +10,7 @@ def save_waterfall(shap_vector, model_input, feature_names, proba, out_png):
             gia tri nay, khong phai gia tri tho, de khop voi SHAP dang giai thich.
         feature_names: ten cua TAT CA chieu trong shap_vector.
         proba: p(x) cua Layer 1, in tren tieu de.
+        base_value: gia tri goc (bias, log-odds) cua XGBoost; 0.0 neu engine khong cung cap.
     """
     import matplotlib
     matplotlib.use("Agg")
@@ -18,7 +19,7 @@ def save_waterfall(shap_vector, model_input, feature_names, proba, out_png):
 
     expl = shap.Explanation(
         values=shap_vector,
-        base_values=0.0,
+        base_values=float(base_value),
         data=model_input,
         feature_names=list(feature_names),
     )

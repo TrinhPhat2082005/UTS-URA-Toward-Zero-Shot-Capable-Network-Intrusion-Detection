@@ -2,16 +2,17 @@
 Tong hop mot lan chay VLM (thu muc RUN_DIR cua pipeline.py): ket qua tung sample + latency tung chang.
 
     res, lat = load_run(config.RUN_DIR)
-    summary(res)        # ty le dung lop / technique, trich dan hop le, schema, theo nhanh co
+    summary(res)        # du muc, trich dan hop le, mitigation, technique, theo nhanh co
     per_label(res)      # theo nhan that
     latency_table(lat)  # mean / median / p95 tung chang (ms)
 
 Danh gia ngu nghia (faithfulness, answer relevancy...) chay bang RAGAS tren ragas.jsonl (user_input,
 retrieved_contexts, response); file nay chi tinh cac chi so co the kiem bang code:
-    class_correct       co tat: "Attack type" = nhan that; co bat: "Attack type" = UNKNOWN
-    technique_ok        co tat: technique o muc 4 thuoc technique cua nhan (Borisenko); co bat: khong co T-ID
-    citation_precision  ty le trich dan [I/E/C/K:..] co that trong prompt (groundedness o muc id)
-    mitigations_valid   muc 5 chi chon trong ung vien G cua alert
+    all_sections          du 4 muc (SUMMARY, WHY THE ALERT, ATTACK ANALYSIS, RECOMMENDED RESPONSE), khong muc thua
+    citation_precision    ty le trich dan [I/E/A/C/K:..] co that trong prompt (groundedness o muc id)
+    citation_coverage     ty le cau (tren muc 2-4; tom tat khong tinh) co it nhat mot trich dan
+    mitigations_valid     co tat: muc 4 chi chon trong ung vien G cua alert; co bat: khong chon doan G nao
+    technique_consistent  co tat: co neu ma technique va moi ma thuoc technique cua nhan (Borisenko); co bat (v8): T-ID nao duoc neu cung thuoc technique cua tien le
 """
 from __future__ import annotations
 
@@ -48,12 +49,12 @@ def summary(res):
     for name, g in [("all", ok), ("flag off", ok[~flag]), ("flag on", ok[flag])]:
         r = {"subset": name, "n": len(g),
              "lookup label = true": _rate((g["pred_label"] == g["label_true"]).astype(float))}
-        for c in ("class_correct", "technique_ok", "mitigations_valid"):
+        for c in ("all_sections", "mitigations_valid", "technique_consistent"):
             r[c] = _rate(g[c].astype(float)) if c in g else "-"
         r["citation_precision (mean)"] = round(g["citation_precision"].mean(), 3) if "citation_precision" in g else "-"
         r["citation_coverage (mean)"] = round(g["citation_coverage"].mean(), 3) if "citation_coverage" in g else "-"
         r["unknown citations (sum)"] = int(g["n_unknown_citations"].sum()) if "n_unknown_citations" in g else "-"
-        r["6 sections"] = _rate((g["n_sections"] == 6).astype(float)) if "n_sections" in g else "-"
+        r["mitigations chosen (mean)"] = round(g["n_mitigations"].mean(), 2) if "n_mitigations" in g else "-"
         rows.append(r)
     return pd.DataFrame(rows).set_index("subset")
 
@@ -63,7 +64,7 @@ def per_label(res):
     ok["lookup_ok"] = (ok["pred_label"] == ok["label_true"]).astype(float)
     cols = {"n": ("sample_id", "count"), "alert": ("alert", "mean"), "flagged": ("flagged", "mean"),
             "lookup_ok": ("lookup_ok", "mean")}
-    for c in ("class_correct", "technique_ok", "citation_precision", "citation_coverage", "mitigations_valid"):
+    for c in ("all_sections", "technique_consistent", "citation_precision", "citation_coverage", "mitigations_valid"):
         if c in ok:
             ok[c] = ok[c].astype(float)
             cols[c] = (c, "mean")

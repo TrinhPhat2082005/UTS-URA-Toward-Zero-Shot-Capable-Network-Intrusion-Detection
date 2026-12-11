@@ -12,12 +12,12 @@ Luat chon:
             M-<nhan>             cau mapping nhan -> tactic / technique / sub-technique
             moi technique t:     B-<t> (mo ta ATT&CK), B-DET-<t> (analytic mang, neu co), B-<CAPEC> lien ket
           Khong co co: role "attack_type_background" (mo ta LOAI tan cong cua nhan tien le, khong mo ta flow nay).
-          Co co (zero-day): role "nearest_background"; bo M (doan mapping chi ra technique); B giu noi dung nhung an
-          tieu de va ma trich dan (cite = REF-MECH-n), vi report khong duoc gan technique khi bat co.
+          Co co (zero-day): role "nearest_background"; bo M va G; B giu tieu de va ID that (ban v8; truoc day an thanh
+          REF-MECH-n): prompt neu ten tien le lam moc so sanh va cam gan technique / ten cho alert.
           Protocol A: nhan trong exclude_labels khong bao gio duoc chon.
   Moi doan tra them `cite`: ma de VLM trich dan (= pid, tru B khi co co).
   H1      dinh nghia moi feature trong top_features (+ cac dong cua bang doi chieu C khi co co);
-          16 chieu ae_latent gop thanh mot doan; H1-DIRECTION khi co feature Fwd/Bwd.
+          16 chieu ae_latent gop thanh mot doan; H1-DIRECTION (profile: <h1_prefix>DIRECTION) khi co feature Fwd/Bwd.
   H2      giao thuc va cong cua alert (moi cong co dang ky IANA); co doan cong thi kem H2-PORT-NOTE (RFC 6335);
           co TCP: doan cua co MA COT THUC SU CHUA (index.json flag_column_holds), khong theo ten cot.
   H3      moi doan co `when` dung voi x_raw.
@@ -28,8 +28,10 @@ Luat chon:
 Xu ly loi:
   - Protocol / Dst Port khong huu han (NaN, Inf, chuoi) -> bo qua doan H2 cua truong do; dieu kien `when`
     voi gia tri khong huu han -> khong dung (conditions.py).
-  - pid can chon ma KB khong co -> ghi vao sel.missing. Thieu H2-PORT (cong khong dang ky IANA) / H2-PROTO
-    (giao thuc 0) la binh thuong nen khong canh bao; thieu M/B/H1/H3 -> warnings.warn, hoac raise khi strict=True.
+  - H2-PROTO-n chi duoc chon khi n nam trong protocol_iana_values cua bo trich xuat (index.json); gia tri khac
+    (vd 0 = bo trich xuat khong xac dinh giao thuc) khong co doan H2 nao.
+  - pid can chon ma KB khong co -> ghi vao sel.missing. Thieu H2-PORT (cong khong dang ky IANA) la binh thuong nen
+    khong canh bao; thieu M/B/H1/H3 -> warnings.warn, hoac raise khi strict=True.
 """
 from __future__ import annotations
 
@@ -43,7 +45,7 @@ from pathlib import Path
 from knowledge_base import conditions
 
 STORE = Path(__file__).resolve().parent / "store"
-EXPECTED_MISSING = ("H2-PORT-", "H2-PROTO-")
+EXPECTED_MISSING = ("H2-PORT-",)
 
 
 def pid_safe(name):
@@ -73,7 +75,10 @@ class Selection:
 
 
 class KnowledgeBase:
-    def __init__(self, store_dir=STORE, strict=False):
+    def __init__(self, store_dir=STORE, strict=False, profile=None):
+        """profile=None: ban phat hanh goc (Table II truc tiep, H1/H3 CICFlowMeter 2018).
+        profile="cicids2018_corrected": adapter nhan -> technique cua ban da sua + H1 cua bo trich xuat DistriNet,
+        khong co H3 (index.json, khoa "profiles")."""
         store_dir = Path(store_dir)
         self.strict = strict
         self.passages = {}
@@ -82,7 +87,22 @@ class KnowledgeBase:
                 p = json.loads(line)
                 self.passages[p["pid"]] = p
         self.index = json.loads((store_dir / "index.json").read_text(encoding="utf-8"))
-        self.h3 = [p for p in self.passages.values() if p["part"] == "H3"]
+        self.profile = profile
+        if profile is None:
+            self.labels, self.holds, self.h1_prefix = self.index["labels"], self.index["flag_column_holds"], "H1-"
+            self.discrete = self.index["discrete_features"]
+            self.protocols = set(self.index["protocol_iana_values"])
+            self.m_pid = lambda label: f"M-{label}"
+            self.map_source = "Borisenko et al. 2022, Table II"
+            self.h3 = [p for p in self.passages.values() if p["part"] == "H3"]
+        else:
+            prof = self.index["profiles"][profile]
+            self.labels, self.holds, self.h1_prefix = prof["labels"], prof["flag_column_holds"], prof["h1_prefix"]
+            self.discrete = prof["discrete_features"]
+            self.protocols = set(prof["protocol_iana_values"])
+            self.m_pid = lambda label: self.labels[label]["m_pid"]
+            self.map_source = f"mapping table {prof['adapter']}"
+            self.h3 = [p for p in self.passages.values() if p["part"] == "H3"] if prof["h3"] else []
         self.mitigations_of = {}
         for p in self.passages.values():
             if p["part"] == "G":
@@ -108,36 +128,38 @@ class KnowledgeBase:
             return False
         p = self.passages[pid]
         seen.add(pid)
+        # Ban v8 (2026-12-08): khi bat co B giu tieu de va ID that (ten tien le duoc neu, prompt dung no lam moc so sanh,
+        # khong gan cho alert); ban truoc an thanh REF-MECH-n.
         title, cite = p.get("title"), pid
-        if flagged and p["part"] == "B":
-            # tieu de va pid cua B chua ID/ten technique hoac CAPEC
-            n = sum(1 for q in sel.passages if q["part"] == "B") + 1
-            title, cite = "Attack mechanism of the nearest reference label", f"REF-MECH-{n}"
         sel.passages.append({"pid": pid, "cite": cite, "part": p["part"], "role": role, "reason": reason,
                              "title": title, "text": self._text(p)})
         return True
 
-    @staticmethod
-    def _h1_pid(feature):
-        # "ae_latent_3" (top feature) va "ae_latent" (feature_key dong gop cua bang C) -> mot doan
-        return "H1-ae_latent" if feature.startswith("ae_latent") else f"H1-{pid_safe(feature)}"
+    def _h1_pid(self, feature):
+        # "ae_latent_3" (top feature) va "ae_latent" (feature_key dong gop cua bang C) -> mot doan;
+        # feature cua autoencoder dung chung giua cac profile, cot CSV theo tien to cua bo trich xuat
+        if feature.startswith("ae_latent"):
+            return "H1-ae_latent"
+        if feature.startswith("ae_"):
+            return f"H1-{pid_safe(feature)}"
+        return f"{self.h1_prefix}{pid_safe(feature)}"
 
     # ------------------------------------------------------------------------------------------
     def select(self, label, flagged, top_features, x_raw, contrast_features=(), exclude_labels=()):
         sel, seen = Selection(kb_sha256=self.index.get("kb_sha256", "")), set()
-        info = self.index["labels"].get(label)
+        info = self.labels.get(label)
         if info is None and label is not None:
-            sel.missing.append({"pid": f"M-{label}", "reason": "label not in Borisenko Table II"})
+            sel.missing.append({"pid": f"M-{label}", "reason": f"label not in {self.map_source}"})
         use_label = info is not None and label not in set(exclude_labels)
         role = "nearest_background" if flagged else "attack_type_background"
 
-        # M, B theo nhan -> technique (Borisenko 2022, Table II)
+        # M, B theo nhan -> technique (bang anh xa cua profile)
         if use_label:
             if not flagged:
                 sel.techniques = list(info["techniques"])
-                self._add(sel, seen, f"M-{label}", role, f"ATT&CK mapping of reference label {label}")
+                self._add(sel, seen, self.m_pid(label), role, f"ATT&CK mapping of reference label {label}")
             for tid in info["techniques"]:
-                why = f"technique of reference label {label} (Borisenko et al. 2022, Table II)"
+                why = f"technique of reference label {label} ({self.map_source})"
                 self._add(sel, seen, f"B-{tid}", role, why, flagged)
                 if info["detection"].get(tid):
                     self._add(sel, seen, f"B-DET-{tid}", role, f"network detection analytics of {why}", flagged)
@@ -149,16 +171,16 @@ class KnowledgeBase:
         for i, f in enumerate(feats):
             why = "top-|phi| feature" if i < len(top_features) else "row of contrast table C"
             self._add(sel, seen, self._h1_pid(f), "definition", why)
-        if any(("Fwd" in f or "Bwd" in f) for f in feats):
-            self._add(sel, seen, "H1-DIRECTION", "definition", "a selected feature is directional")
+        if any(("fwd" in f.lower() or "bwd" in f.lower()) for f in feats):      # ca "FWD Init Win Bytes"
+            self._add(sel, seen, f"{self.h1_prefix}DIRECTION", "definition", "a selected feature is directional")
 
         # H2: giao thuc, cong, co
         proto, port = _finite_int(x_raw.get("Protocol")), _finite_int(x_raw.get("Dst Port"))
-        if proto is not None:
+        if proto in self.protocols:
             self._add(sel, seen, f"H2-PROTO-{proto}", "definition", f"Protocol = {proto}")
         if port is not None and self._add(sel, seen, f"H2-PORT-{port}", "definition", f"Dst Port = {port}"):
             self._add(sel, seen, "H2-PORT-NOTE", "caveat", "a port passage was selected")
-        holds = self.index["flag_column_holds"]
+        holds = self.holds
         for f in feats:
             if f in holds:
                 flag = holds[f]

@@ -64,11 +64,21 @@ def test_contrast_table_shape_and_discrete_counts():
     assert "| C1 |" in table
 
 
-def test_parse_assessment():
-    rep = "4. Comparison\n... so overall: Different behaviour, see [C1].\n5. Reliability\n..."
-    assert prompts.parse_assessment(rep) in ("different", None)
-    assert prompts.parse_assessment("Variant of DoS_attacks_Hulk") == "variant"
-    assert prompts.parse_assessment("Assessment: Undetermined") == "undetermined"
+def test_parse_report_four_sections():
+    rep = ("## 1. SUMMARY\nLayer 1 flagged a flow that matches SSH-BruteForce, mapped to T1110.001 "
+           "[K:M-x-SSH].\n\n## 2. WHY THE ALERT\n- Destination port 22 is the SSH service port [E6][K:H2-PORT-22].\n\n"
+           "## 3. ATTACK ANALYSIS\n- Many short connections fit password guessing [E1][K:B-T1110.001].\n\n"
+           "## 4. RECOMMENDED RESPONSE\n- [K:G-T1110.001-M1036] Account lockout limits repeated guesses [E1].\n"
+           "The flow record does not show whether any login succeeded.\n")
+    allowed = ["E1", "E6", "K:M-x-SSH", "K:H2-PORT-22", "K:B-T1110.001", "K:G-T1110.001-M1036"]
+    out = prompts.parse_report(rep, allowed)
+    assert out["n_sections"] == 4 and not out["extra_sections"] and out["parse_error"] is None
+    assert out["mitigations_chosen"] == ["K:G-T1110.001-M1036"]
+    assert out["technique_ids"] == ["T1110.001"]
+    assert out["unknown_citations"] == []
+    assert out["n_units"] == 4 and out["n_cited_units"] == 3          # muc 2-4 (khong tinh tom tat); cau gioi han cuoi khong trich dan
+    bad = prompts.parse_report(rep + "\n## 5. EXTRA\ntext [Z9]\n", allowed)
+    assert bad["extra_sections"] == [5] and "extra_sections_5" in bad["parse_error"]
 
 
 def test_real_r_rows_align_with_train_csv():

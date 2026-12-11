@@ -1,5 +1,5 @@
 {
- "kb_sha256": "da535436d2d7cfd54c3a7b12b9416016699eecae4561b2a35977b2dab5c24a39",
+ "kb_sha256": "4e3b18e54e1d3e9b24a701e62b64846e1588ae80097d7a8b38c378c2f7717b43",
  "labels": {
   "FTP_BruteForce": {
    "entries": [
@@ -351,5 +351,465 @@
   "ECE Flag Cnt",
   "Init Fwd Win Byts",
   "Init Bwd Win Byts"
- ]
+ ],
+ "protocol_iana_values": [
+  6,
+  17
+ ],
+ "profiles": {
+  "cicids2018_corrected": {
+   "adapter": "cicids2018_corrected",
+   "extractor": "cicflowmeter-distrinet",
+   "labels": {
+    "DoS Hulk": {
+     "m_pid": "M-cicids2018_corrected-DoS_Hulk",
+     "entries": [
+      {
+       "tactic": "TA0040",
+       "technique": "T1499",
+       "sub_technique": "T1499.002"
+      }
+     ],
+     "techniques": [
+      "T1499.002"
+     ],
+     "provenance_kind": "published",
+     "capec": {
+      "T1499.002": [
+       "CAPEC-469",
+       "CAPEC-482",
+       "CAPEC-488",
+       "CAPEC-489",
+       "CAPEC-528"
+      ]
+     },
+     "detection": {
+      "T1499.002": true
+     }
+    },
+    "DoS GoldenEye": {
+     "m_pid": "M-cicids2018_corrected-DoS_GoldenEye",
+     "entries": [
+      {
+       "tactic": "TA0040",
+       "technique": "T1499",
+       "sub_technique": "T1499.002"
+      }
+     ],
+     "techniques": [
+      "T1499.002"
+     ],
+     "provenance_kind": "published",
+     "capec": {
+      "T1499.002": [
+       "CAPEC-469",
+       "CAPEC-482",
+       "CAPEC-488",
+       "CAPEC-489",
+       "CAPEC-528"
+      ]
+     },
+     "detection": {
+      "T1499.002": true
+     }
+    },
+    "DoS Slowloris": {
+     "m_pid": "M-cicids2018_corrected-DoS_Slowloris",
+     "entries": [
+      {
+       "tactic": "TA0040",
+       "technique": "T1499",
+       "sub_technique": "T1499.002"
+      }
+     ],
+     "techniques": [
+      "T1499.002"
+     ],
+     "provenance_kind": "published",
+     "capec": {
+      "T1499.002": [
+       "CAPEC-469",
+       "CAPEC-482",
+       "CAPEC-488",
+       "CAPEC-489",
+       "CAPEC-528"
+      ]
+     },
+     "detection": {
+      "T1499.002": true
+     }
+    },
+    "DDoS-LOIC-HTTP": {
+     "m_pid": "M-cicids2018_corrected-DDoS-LOIC-HTTP",
+     "entries": [
+      {
+       "tactic": "TA0040",
+       "technique": "T1499",
+       "sub_technique": "T1499.002"
+      }
+     ],
+     "techniques": [
+      "T1499.002"
+     ],
+     "provenance_kind": "published",
+     "capec": {
+      "T1499.002": [
+       "CAPEC-469",
+       "CAPEC-482",
+       "CAPEC-488",
+       "CAPEC-489",
+       "CAPEC-528"
+      ]
+     },
+     "detection": {
+      "T1499.002": true
+     }
+    },
+    "DDoS-LOIC-UDP": {
+     "m_pid": "M-cicids2018_corrected-DDoS-LOIC-UDP",
+     "entries": [
+      {
+       "tactic": "TA0040",
+       "technique": "T1499",
+       "sub_technique": "T1499.002"
+      }
+     ],
+     "techniques": [
+      "T1499.002"
+     ],
+     "provenance_kind": "published",
+     "capec": {
+      "T1499.002": [
+       "CAPEC-469",
+       "CAPEC-482",
+       "CAPEC-488",
+       "CAPEC-489",
+       "CAPEC-528"
+      ]
+     },
+     "detection": {
+      "T1499.002": true
+     }
+    },
+    "DDoS-HOIC": {
+     "m_pid": "M-cicids2018_corrected-DDoS-HOIC",
+     "entries": [
+      {
+       "tactic": "TA0040",
+       "technique": "T1499",
+       "sub_technique": "T1499.002"
+      }
+     ],
+     "techniques": [
+      "T1499.002"
+     ],
+     "provenance_kind": "published",
+     "capec": {
+      "T1499.002": [
+       "CAPEC-469",
+       "CAPEC-482",
+       "CAPEC-488",
+       "CAPEC-489",
+       "CAPEC-528"
+      ]
+     },
+     "detection": {
+      "T1499.002": true
+     }
+    },
+    "SSH-BruteForce": {
+     "m_pid": "M-cicids2018_corrected-SSH-BruteForce",
+     "entries": [
+      {
+       "tactic": "TA0006",
+       "technique": "T1110",
+       "sub_technique": "T1110.001"
+      }
+     ],
+     "techniques": [
+      "T1110.001"
+     ],
+     "provenance_kind": "published",
+     "capec": {
+      "T1110.001": [
+       "CAPEC-49"
+      ]
+     },
+     "detection": {
+      "T1110.001": false
+     }
+    },
+    "Web Attack - Brute Force": {
+     "m_pid": "M-cicids2018_corrected-Web_Attack_-_Brute_Force",
+     "entries": [
+      {
+       "tactic": "TA0006",
+       "technique": "T1110",
+       "sub_technique": "T1110.001"
+      }
+     ],
+     "techniques": [
+      "T1110.001"
+     ],
+     "provenance_kind": "published",
+     "capec": {
+      "T1110.001": [
+       "CAPEC-49"
+      ]
+     },
+     "detection": {
+      "T1110.001": false
+     }
+    },
+    "Web Attack - XSS": {
+     "m_pid": "M-cicids2018_corrected-Web_Attack_-_XSS",
+     "entries": [
+      {
+       "tactic": "TA0001",
+       "technique": "T1189",
+       "sub_technique": null
+      }
+     ],
+     "techniques": [
+      "T1189"
+     ],
+     "provenance_kind": "published",
+     "capec": {
+      "T1189": []
+     },
+     "detection": {
+      "T1189": false
+     }
+    },
+    "Web Attack - SQL": {
+     "m_pid": "M-cicids2018_corrected-Web_Attack_-_SQL",
+     "entries": [
+      {
+       "tactic": "TA0001",
+       "technique": "T1190",
+       "sub_technique": null
+      }
+     ],
+     "techniques": [
+      "T1190"
+     ],
+     "provenance_kind": "published",
+     "capec": {
+      "T1190": []
+     },
+     "detection": {
+      "T1190": true
+     }
+    },
+    "Botnet Ares": {
+     "m_pid": "M-cicids2018_corrected-Botnet_Ares",
+     "entries": [
+      {
+       "tactic": "TA0042",
+       "technique": "T1583",
+       "sub_technique": "T1583.005"
+      },
+      {
+       "tactic": "TA0009",
+       "technique": "T1113",
+       "sub_technique": null
+      }
+     ],
+     "techniques": [
+      "T1583.005",
+      "T1113"
+     ],
+     "provenance_kind": "published",
+     "capec": {
+      "T1583.005": [],
+      "T1113": [
+       "CAPEC-648"
+      ]
+     },
+     "detection": {
+      "T1583.005": false,
+      "T1113": false
+     }
+    },
+    "Infiltration - NMAP Portscan": {
+     "m_pid": "M-cicids2018_corrected-Infiltration_-_NMAP_Portscan",
+     "entries": [
+      {
+       "tactic": "TA0007",
+       "technique": "T1046",
+       "sub_technique": null
+      }
+     ],
+     "techniques": [
+      "T1046"
+     ],
+     "provenance_kind": "published",
+     "capec": {
+      "T1046": [
+       "CAPEC-300"
+      ]
+     },
+     "detection": {
+      "T1046": true
+     }
+    },
+    "Infiltration - Dropbox Download": {
+     "m_pid": "M-cicids2018_corrected-Infiltration_-_Dropbox_Download",
+     "entries": [
+      {
+       "tactic": "TA0002",
+       "technique": "T1204",
+       "sub_technique": "T1204.002"
+      }
+     ],
+     "techniques": [
+      "T1204.002"
+     ],
+     "provenance_kind": "published",
+     "capec": {
+      "T1204.002": []
+     },
+     "detection": {
+      "T1204.002": false
+     }
+    },
+    "Infiltration - Communication Victim Attacker": {
+     "m_pid": "M-cicids2018_corrected-Infiltration_-_Communication_Victim_Attacker",
+     "entries": [
+      {
+       "tactic": "TA0002",
+       "technique": "T1204",
+       "sub_technique": "T1204.002"
+      }
+     ],
+     "techniques": [
+      "T1204.002"
+     ],
+     "provenance_kind": "analyst",
+     "capec": {
+      "T1204.002": []
+     },
+     "detection": {
+      "T1204.002": false
+     }
+    }
+   },
+   "h1_prefix": "H1-DN-",
+   "h3": false,
+   "flag_column_holds": {
+    "FIN Flag Count": "FIN",
+    "SYN Flag Count": "SYN",
+    "RST Flag Count": "RST",
+    "PSH Flag Count": "PSH",
+    "ACK Flag Count": "ACK",
+    "URG Flag Count": "URG",
+    "CWR Flag Count": "CWR",
+    "ECE Flag Count": "ECE",
+    "Fwd PSH Flags": "PSH",
+    "Bwd PSH Flags": "PSH",
+    "Fwd URG Flags": "URG",
+    "Bwd URG Flags": "URG",
+    "Fwd RST Flags": "RST",
+    "Bwd RST Flags": "RST"
+   },
+   "discrete_features": [
+    "Dst Port",
+    "Protocol",
+    "FWD Init Win Bytes",
+    "Bwd Init Win Bytes",
+    "ICMP Code",
+    "ICMP Type"
+   ],
+   "columns": [
+    "Dst Port",
+    "Protocol",
+    "Flow Duration",
+    "Total Fwd Packet",
+    "Total Bwd packets",
+    "Total Length of Fwd Packet",
+    "Total Length of Bwd Packet",
+    "Fwd Packet Length Max",
+    "Fwd Packet Length Min",
+    "Fwd Packet Length Mean",
+    "Fwd Packet Length Std",
+    "Bwd Packet Length Max",
+    "Bwd Packet Length Min",
+    "Bwd Packet Length Mean",
+    "Bwd Packet Length Std",
+    "Flow Bytes/s",
+    "Flow Packets/s",
+    "Flow IAT Mean",
+    "Flow IAT Std",
+    "Flow IAT Max",
+    "Flow IAT Min",
+    "Fwd IAT Total",
+    "Fwd IAT Mean",
+    "Fwd IAT Std",
+    "Fwd IAT Max",
+    "Fwd IAT Min",
+    "Bwd IAT Total",
+    "Bwd IAT Mean",
+    "Bwd IAT Std",
+    "Bwd IAT Max",
+    "Bwd IAT Min",
+    "Fwd PSH Flags",
+    "Bwd PSH Flags",
+    "Fwd URG Flags",
+    "Bwd URG Flags",
+    "Fwd Header Length",
+    "Bwd Header Length",
+    "Fwd Packets/s",
+    "Bwd Packets/s",
+    "Packet Length Min",
+    "Packet Length Max",
+    "Packet Length Mean",
+    "Packet Length Std",
+    "Packet Length Variance",
+    "FIN Flag Count",
+    "SYN Flag Count",
+    "RST Flag Count",
+    "PSH Flag Count",
+    "ACK Flag Count",
+    "URG Flag Count",
+    "CWR Flag Count",
+    "ECE Flag Count",
+    "Down/Up Ratio",
+    "Average Packet Size",
+    "Fwd Segment Size Avg",
+    "Bwd Segment Size Avg",
+    "Fwd Bytes/Bulk Avg",
+    "Fwd Packet/Bulk Avg",
+    "Fwd Bulk Rate Avg",
+    "Bwd Bytes/Bulk Avg",
+    "Bwd Packet/Bulk Avg",
+    "Bwd Bulk Rate Avg",
+    "Subflow Fwd Packets",
+    "Subflow Fwd Bytes",
+    "Subflow Bwd Packets",
+    "Subflow Bwd Bytes",
+    "FWD Init Win Bytes",
+    "Bwd Init Win Bytes",
+    "Fwd Act Data Pkts",
+    "Fwd Seg Size Min",
+    "Active Mean",
+    "Active Std",
+    "Active Max",
+    "Active Min",
+    "Idle Mean",
+    "Idle Std",
+    "Idle Max",
+    "Idle Min",
+    "Fwd RST Flags",
+    "Bwd RST Flags",
+    "ICMP Code",
+    "ICMP Type",
+    "Total TCP Flow Time"
+   ],
+   "protocol_iana_values": [
+    1,
+    6,
+    17
+   ]
+  }
+ }
 }
