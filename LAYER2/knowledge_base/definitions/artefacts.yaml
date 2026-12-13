@@ -1,7 +1,5 @@
-# H3: doan giai thich mot gia tri do CONG CU TRICH XUAT sinh ra, doc thang tu flow. Chi dua vao context khi `when`
-# dung voi gia tri tho cua alert (knowledge_base/conditions.py danh gia, khong dung eval); `when: null` -> luon chon.
-# Cau `text` (tieng Anh) noi CO CHE (gia tri nay sinh ra the nao), khong phan xet flow co phai tan cong hay khong.
-# Support chi la trich dan nguyen van (ma nguon 2018, RFC, JLS, IANA, audit doc lap). KHONG co so lieu tu tinh.
+# H3: values of the original release that are produced by the extractor, with the condition `when` on the raw flow. Not used
+# for the corrected release, and so never selected in the paper. `text` states the mechanism; `support` quotes its sources.
 
 - pid: H3-NOPAYLOAD
   when: {all: [["TotLen Fwd Pkts", "==", 0], ["TotLen Bwd Pkts", "==", 0]]}
@@ -24,7 +22,7 @@
        quote: 'private int Init_Win_bytes_forward=-1; private int Init_Win_bytes_backward=-1;'}
     - {src: cicflowmeter-src-2018, locator: "PacketReader.java, TCP branch", quote: 'packetInfo.setTCPWindow(tcp.window());'}
 
-# Cot 'PSH Flag Cnt' chua co SYN cua goi dau (build/flag_order.py, XN-FLAG-ORDER); validate.py kiem lai dieu nay.
+# Column 'PSH Flag Cnt' holds the SYN flag of the first packet (build/flag_order.py); validate.py checks this.
 - pid: H3-WINSCALE
   when: {all: [["Protocol", "==", 6], ["PSH Flag Cnt", "==", 0]]}
   text: "The first packet of this TCP flow is not a SYN segment, so the initial-window columns hold window fields of segments sent after the connection was opened. Such a field is not in bytes when window scaling is in use: the scale factor is agreed only in the SYN segments and every later window field is shifted by it, so the real window can be larger than the recorded value. Only a window field carried in a SYN or SYN-ACK segment is never scaled."

@@ -1,22 +1,21 @@
 """
-Bang doi chieu C (chi dung khi alert BI BAT CO "khong co tien le gan").
+Contrast table C, built only for alerts that carry the novelty flag.
 
-So alert voi TRUNG BINH cac tien le cung nhan thang trong lan tra cuu do (cac lang gieng trong 5-NN mang nhan l*):
+The alert is compared with the MEAN of the precedents that won the vote of the same lookup:
 
-    | ID | Feature | phi alert | phi tien le | x alert | x tien le | contribution: alert vs tien le | value: alert vs tien le |
+    | ID | Feature | phi alert | phi precedents | x alert | x precedents | contribution | value | kind |
 
-Hai cot cuoi do CODE tinh (ban v8, 2026-12-08), VLM khong phai tu so sanh so:
-  - contribution: "higher" / "lower" / "similar" theo delta phi = phi_alert - phi_ref
-    (similar khi |delta| < max(PHI_ABS, PHI_REL * max(|phi_alert|, |phi_ref|))).
-  - value: cot lien tuc -> "same" (lech tuong doi <= X_SAME), "close" (<= X_CLOSE), con lai "higher"/"lower";
-    cot roi rac (cong, giao thuc, co, Init Win) -> "same" (moi tien le bang alert), "same in k/n", "different";
-    dong khong co gia tri tho (ae_*) -> "n/a".
+The comparison columns are computed here, so the VLM never compares numbers itself.
+  contribution  "similar" when |phi_alert - phi_ref| < max(PHI_ABS, PHI_REL * max(|phi_alert|, |phi_ref|)),
+                otherwise "higher" / "lower"
+  value         continuous feature: "same" (relative gap <= X_SAME), "close" (<= X_CLOSE), else "higher" / "lower";
+                discrete feature (port, protocol, flags, window): "same", "same in k/n" or "different";
+                autoencoder features have no raw value: "n/a"
 
-Chon dong: moi nhom duoc xep "similarity" (gia tri same/close, hoac same in k/n voi k/n >= 1/2; nhom khong co x thi
-theo contribution similar) hoac "difference". Lay toi da N_DIFF dong difference co |delta phi| lon nhat, roi toi da
-N_SIM dong similarity co |phi_alert| + |phi_ref| lon nhat; dong difference dung truoc. 16 chieu ae_latent gop thanh
-1 dong (SHAP cong tinh nen phi nhom = tong phi). x tien le: cot lien tuc -> trung binh; cot roi rac -> cac gia tri
-kem so lan, vd "80 (3/4), 443 (1/4)". Danh sach cot roi rac lay tu KB (index.json). x lay tu R (retrieval/store.py).
+A row is a "similarity" when its value is same or close, or same in at least half of the precedents (autoencoder rows:
+when the contribution is similar); otherwise a "difference". The table keeps the N_DIFF differences with the largest
+|delta phi|, then the N_SIM similarities with the largest |phi_alert| + |phi_ref|. The 16 latent dimensions form one row
+(SHAP values are additive, so their contributions are summed).
 """
 from __future__ import annotations
 
@@ -31,7 +30,7 @@ X_SAME, X_CLOSE = 0.05, 0.25
 
 
 def _groups(names):
-    """[(ten dong, [chi so chieu])]: moi feature mot dong, rieng ae_latent_* gop lam mot."""
+    """[(row name, [dimensions])]: one row per feature, all ae_latent_* dimensions in one."""
     out, latent = [], []
     for i, n in enumerate(names):
         if n.startswith(LATENT + "_"):
@@ -56,7 +55,7 @@ def cmp_phi(a, r):
 
 
 def cmp_value(xa, vals, discrete):
-    """(nhan so sanh, ti le tien le bang alert hoac None). vals: gia tri tho cua cac tien le."""
+    """(comparison, share of precedents equal to the alert or None). vals: raw values of the precedents."""
     if xa is None or not np.isfinite(xa):
         return "n/a", None
     vals = np.asarray(vals, dtype="float64")
@@ -76,9 +75,7 @@ def cmp_value(xa, vals, discrete):
 
 
 def contrast_table(phi_q, x_q, store, winners, label, discrete, n_diff=N_DIFF, n_sim=N_SIM):
-    """Bang C cho mot alert. x_q: {ten cot: gia tri tho} cua alert."""
-    if store.x is None:
-        raise ValueError("tap R chua co gia tri tho (x__): chay reference_set.py --add-raw")
+    """x_q: {feature: raw value} of the alert; winners: rows of the store."""
     phi_q = np.asarray(phi_q, dtype="float64").ravel()
     winners = np.asarray(winners)
     phi_ref = store.phi[winners].mean(axis=0)

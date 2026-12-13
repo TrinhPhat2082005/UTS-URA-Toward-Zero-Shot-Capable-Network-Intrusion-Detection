@@ -1,43 +1,28 @@
 """
-Prompt + parser cua Layer 2 (bao cao 4 muc co trich dan; ban v8, 2026-12-08).
+Prompt and parser of the incident report.
 
-Bao cao gom 4 muc VLM viet: 1 SUMMARY, 2 WHY THE ALERT, 3 ATTACK ANALYSIS, 4 RECOMMENDED RESPONSE. Nhan, co va
-technique da do Layer 1 + tap R + KB quyet dinh truoc khi goi VLM (ghi trong evidence.json / record.json); VLM chi
-giai thich, phan tich va de xuat xu ly.
+The VLM writes four sections: 1 SUMMARY, 2 WHY THE ALERT, 3 ATTACK ANALYSIS, 4 RECOMMENDED RESPONSE. The label, the novelty
+flag and the techniques are decided before the VLM is called; the VLM explains, analyses and recommends.
 
-Cau truc prompt (v8): moi khoi noi ro no la loai thong tin gi va VLM duoc dung no the nao.
-  SYSTEM   vai tro; chi tieng Anh; 4 loai tai lieu: FACTS (anh, [X], [A], tra cuu, bang C) / DEFINITIONS (H1, H2: dung
-           dung nghia) / BACKGROUND (M, ATT&CK, analytic, CAPEC: chung, co the khong khop) / SUGGESTIONS (G: tuy chon);
-           cach doc SHAP waterfall (dau, khong phai gia tri, ae_recon_error don dieu); quy tac trich dan; quy tac
-           tien le khi bat co (moc so sanh, khong phai phan loai).
-  USER     IMAGES -> FLOW RECORD [X] (gia tri tho kem don vi cua cac feature tren I1 + Protocol, Dst Port; SHAP doc tu
-           anh I1) -> REFERENCE LOOKUP (+ bang C co cot so sanh do code tinh khi bat co) -> DEFINITIONS -> CAVEATS ->
-           BACKGROUND (mapping / technique / detection / attack_patterns: chon MOT CAPEC khop bang chung nhat) ->
-           SUGGESTED MITIGATIONS (chi khi tat co; duoc phep khong chon) -> REPORT FORMAT.
+  SYSTEM  role; the four kinds of material (facts, definitions, background, suggestions) and how to treat each; how to
+          read the SHAP waterfall; citation rule; rule for flagged alerts
+  USER    IMAGES -> FLOW RECORD [X] with strong deviations [A] -> REFERENCE LOOKUP (with table C when flagged)
+          -> DEFINITIONS -> CAVEATS -> BACKGROUND -> SUGGESTED MITIGATIONS (unflagged only) -> REPORT FORMAT
 
-Hai nhanh theo co cua buoc tra tap R (retrieval/store.py):
-  co TAT  muc 1 neu nhan l* va technique (doan M); muc 3 doi chieu bang chung voi technique va CAPEC gan nhat;
-          muc 4 chon mitigation trong [K:G-...] hoac noi khong cai nao phu hop.
-  co BAT  ten tien le gan nhat duoc neu lam moc so sanh (khong gan cho alert); muc 3: giong / khac theo bang C, CAPEC
-          gan nhat cua tien le, cau ket luan; muc 4 buoc dieu tra, khong de xuat mitigation.
+  flag off  the summary names the reference label and its technique, the analysis checks the evidence against the
+            technique and the closest CAPEC pattern, the response chooses among the mitigation candidates [K:G-..]
+  flag on   the nearest precedents are a point of comparison, never a classification; the analysis goes through the
+            similarities and differences of table C; the response lists investigation steps and no mitigation
 
-Trich dan: [I1]..[I5] anh, [X] ban ghi luong, [A1].. bat thuong manh so voi benign train (chi khi co), [C1].. dong
-bang C, [K:<id>] doan KB. build_report_prompt tra ve them `contexts` (moi khoi text co id) va `allowed_ids`.
-
-    KB_MODE "off": khong co khoi KB (ablation); KB_PARTS loc nhom doan gui di.
+Citations: [I1]..[I5] images, [X] flow record, [A1].. strong deviations, [C1].. rows of table C, [K:<id>] passages.
 """
 from __future__ import annotations
 
 import math
 import re
 
-KB_ALL_PARTS = ("M", "B", "H1", "H2", "H3", "G")
-UNKNOWN = "UNKNOWN"
-ATTACK_CLASSES = (
-    "Bot", "Brute_Force_Web", "Brute_Force_XSS", "DDOS_attack_HOIC", "DDOS_attack_LOIC_UDP",
-    "DDoS_attacks_LOIC_HTTP", "DoS_attacks_GoldenEye", "DoS_attacks_Hulk", "DoS_attacks_SlowHTTPTest",
-    "DoS_attacks_Slowloris", "FTP_BruteForce", "Infiltration", "SQL_Injection", "SSH_Bruteforce",
-)
+from config import KB_PARTS
+
 IMAGES = (
     ("I1", "SHAP waterfall of Layer 1. Each row is one feature; the number on its bar is the feature's contribution "
            "to the attack score in log-odds (red, positive: towards attack; blue, negative: towards benign). The grey "
@@ -45,17 +30,10 @@ IMAGES = (
            "are in [X]. The title gives p_attack; the axis runs from the model's average score E[f(X)] to this "
            "flow's score f(x)."),
     ("I2", "Packet length profile (forward vs backward, min / mean / max, bytes)"),
-    ("I3", "TCP flags of the first packet of the flow (0/1)"),
+    ("I3", "TCP flags: number of packets of the flow carrying each flag"),
     ("I4", "Inter-arrival timing by direction (microseconds, mean and standard deviation)"),
     ("I5", "Directional balance of packets and bytes (forward vs backward)"),
 )
-# Anh I3 theo profile KB (utils/plot_flow.py): ban da sua dem so goi mang moi co tren ca flow
-_I3 = {"cicids2018_corrected": "TCP flags: number of packets of the flow carrying each flag"}
-
-
-def images_for(profile=None):
-    return tuple((i, _I3.get(profile, d) if i == "I3" else d) for i, d in IMAGES)
-
 
 # --------------------------------------------------------------------------------------------------
 # System prompt
@@ -97,7 +75,7 @@ Use the exact section headings given in the task. Do not add, omit or reorder se
 """
 
 # --------------------------------------------------------------------------------------------------
-# Nhanh bat co: thong bao
+# Flagged alerts: notice
 # --------------------------------------------------------------------------------------------------
 FLAGGED_NOTICE = """\
 NOVELTY FLAG: this alert is unusual with respect to the reference set of known attack flows.
@@ -109,7 +87,7 @@ nearest precedents).\
 """
 
 # --------------------------------------------------------------------------------------------------
-# Khoi KB (v8): DEFINITIONS / CAVEATS / BACKGROUND (4 khoi con) / SUGGESTED MITIGATIONS
+# Knowledge blocks: DEFINITIONS / CAVEATS / BACKGROUND (four parts) / SUGGESTED MITIGATIONS
 # --------------------------------------------------------------------------------------------------
 DEFINITIONS_HEAD = ("### DEFINITIONS\nMeaning of the features, protocol, port and TCP flags in this task, for the CICFlowMeter "
                     "version that produced this data. Use these meanings exactly.")
@@ -139,7 +117,7 @@ MITIGATIONS_HEAD = (
     "mitigation targets. Choose only those that the evidence of this alert supports, or state that none applies.")
 
 # --------------------------------------------------------------------------------------------------
-# Schema bao cao
+# Report format
 # --------------------------------------------------------------------------------------------------
 _WHY = """\
 ## 2. WHY THE ALERT
@@ -196,7 +174,7 @@ def _fmt(v, nd=6):
 
 
 def _num(v):
-    """So cho VLM doc: khong dung dang khoa hoc (6.6e+06 -> 6602570)."""
+    """Number as shown to the VLM, without scientific notation (6.6e+06 -> 6602570)."""
     return f"{v:.0f}" if abs(v) >= 1e5 else f"{v:.6g}"
 
 
@@ -211,17 +189,12 @@ def _json_val(v):
 
 
 def render_flagged_notice(lookup, k_vote=5, quantile=0.95):
-    """lookup: ban ghi 'lookup' cua evidence (hoac retrieval.store.Lookup)."""
-    g = lookup.get if isinstance(lookup, dict) else (lambda k: getattr(lookup, k))
-    n_nb = len(g("neighbours"))
-    n_win = g("n_winners") if isinstance(lookup, dict) else len(lookup.winners)
-    return FLAGGED_NOTICE.format(k=n_nb, novelty=g("novelty"), tau=g("tau_zd"), pct=100 * quantile,
-                                 label=g("label"), n=n_win, k_vote=k_vote)
+    return FLAGGED_NOTICE.format(k=len(lookup["neighbours"]), novelty=lookup["novelty"], tau=lookup["tau_zd"],
+                                 pct=100 * quantile, label=lookup["label"], n=lookup["n_winners"], k_vote=k_vote)
 
 
 def render_contrast_table(table):
-    """Bang C (evidence/contrast.contrast_table) -> markdown, moi dong co ID de trich [C1]. Hai cot so sanh do code
-    tinh; dong 'difference' dung truoc, dong 'similarity' sau."""
+    """Table C (evidence/contrast.py) as markdown, one ID per row."""
     def num(v):
         return "-" if v is None else (v if isinstance(v, str) else _num(v))
     n, lab = table["n_precedents"], table["label"]
@@ -240,10 +213,10 @@ def render_contrast_table(table):
 
 
 def render_flow_record(ev):
-    """Khoi [X]: p(x) + gia tri tho (JSON, don vi trong ten khoa) cua cac feature tren I1 + Protocol, Dst Port."""
+    """[X]: p(x) and the raw values, as JSON with the unit in the key."""
     rec = ev.get("flow_record") or []
 
-    def key(f):        # khong lap don vi da co trong ten (vd "Bwd Init Win Bytes", "Flow Bytes/s")
+    def key(f):        # no unit when the name already states it ("Bwd Init Win Bytes", "Flow Bytes/s")
         u = f.get("unit")
         return f'{f["name"]} ({u})' if u and u.split("/")[0].split()[0] not in f["name"].lower() else f["name"]
     items = [f'  "{key(f)}": {_json_val(f["raw_value"])}' for f in rec]
@@ -262,7 +235,7 @@ def _body(sel, contexts, cites):
 
 
 def _kb_blocks(ps, label, flagged, contexts, cites):
-    """Cac khoi KB theo thu tu DEFINITIONS, CAVEATS, BACKGROUND, SUGGESTED MITIGATIONS. Tra (list text, co_capec)."""
+    """Knowledge blocks in prompt order. Returns (texts, whether a CAPEC pattern is among them)."""
     defs = [p for p in ps if p["role"] == "definition"]
     cav = [p for p in ps if p["role"] == "caveat"]
     bg = [p for p in ps if p["role"] in ("attack_type_background", "nearest_background")]
@@ -290,25 +263,17 @@ def _kb_blocks(ps, label, flagged, contexts, cites):
 
 
 # --------------------------------------------------------------------------------------------------
-# Dung prompt
+# Prompt
 # --------------------------------------------------------------------------------------------------
-def build_report_prompt(ev, kb_mode="on", kb_parts=KB_ALL_PARTS):
-    """Prompt cho MOT alert.
-
-    Args:
-        ev: ban ghi cua EvidenceBuilder.build (alert = True).
-        kb_mode: "on" | "off".
-        kb_parts: cac nhom KB duoc gui (tap con cua KB_ALL_PARTS).
-
-    Returns:
-        {"system", "user", "contexts": [{"id", "kind", "text"}], "allowed_ids": [..], "flagged", "label"}
-    """
+def build_report_prompt(ev, kb_parts=KB_PARTS):
+    """Prompt of one alert (evidence/build.py, alert = True).
+    Returns {"system", "user", "contexts": [{"id", "kind", "text"}], "allowed_ids", "flagged", "label"}."""
     look = ev["lookup"]
     flagged, label = bool(look["flagged"]), look["label"]
-    images_list = images_for(ev.get("profile"))
+    images_list = IMAGES
     contexts, allowed = [], [i for i, _ in images_list] + ["X"]
 
-    # --- ban ghi luong [X] + bat thuong manh [A] ---------------------------------------------------
+    # --- flow record [X] and strong deviations [A]
     record_text = render_flow_record(ev)
     anom = ev.get("anomalies") or []
     if anom:
@@ -323,7 +288,7 @@ def build_report_prompt(ev, kb_mode="on", kb_parts=KB_ALL_PARTS):
         allowed += [a["id"] for a in anom]
     contexts.append({"id": "X", "kind": "evidence", "text": record_text})
 
-    # --- ket qua tra tap R -----------------------------------------------------------------------
+    # --- reference lookup
     if flagged:
         lookup_text = render_flagged_notice(look)
         if ev.get("contrast"):
@@ -338,19 +303,15 @@ def build_report_prompt(ev, kb_mode="on", kb_parts=KB_ALL_PARTS):
                        "the reference set holds close precedents of this alert.")
     contexts.append({"id": "LOOKUP", "kind": "lookup", "text": lookup_text})
 
-    # --- doan KB -------------------------------------------------------------------------------
-    blocks, cites, has_capec = [], [], False
-    if kb_mode == "on":
-        parts = set(kb_parts)
-        ps = [p for p in ev["kb"]["passages"] if p["part"] in parts]
-        blocks, has_capec = _kb_blocks(ps, label, flagged, contexts, cites)
+    # --- knowledge passages
+    cites = []
+    ps = [p for p in ev["kb"]["passages"] if p["part"] in kb_parts]
+    blocks, has_capec = _kb_blocks(ps, label, flagged, contexts, cites)
     allowed += cites
     has = {c.split("-")[0] for c in cites}       # "K:M", "K:B", "K:H1", "K:G"
 
-    # --- schema -------------------------------------------------------------------------------
-    cav = [x for x, pre in (("[K:H3-..]", "K:H3-"), ("[K:H2-PORT-NOTE]", "K:H2-PORT-NOTE"))
-           if any(c.startswith(pre) for c in cites)]
-    caveat_hint = f" (cite {' or '.join(cav)} where it applies)" if cav else ""
+    # --- report format
+    caveat_hint = " (cite [K:H2-PORT-NOTE] where it applies)" if "K:H2-PORT-NOTE" in cites else ""
     why = _WHY.format(anom_hint=" or [A..]" if anom else "")
     if flagged:
         rows = ["Compare this alert with its nearest precedents ({label}) using table C.",
@@ -420,15 +381,14 @@ _HEAD_RE = re.compile(r"^#{1,4}\s*(\d+)\.", re.MULTILINE)
 
 
 def _section(text, num):
-    """Noi dung muc <num> theo tieu de '## <num>.'."""
+    """Body of the section headed '## <num>.'."""
     m = re.search(rf"^#{{1,4}}\s*{num}\.\s*[^\n]*\n(.*?)(?=^#{{1,4}}\s*\d+\.|\Z)",
                   text or "", re.MULTILINE | re.DOTALL)
     return m.group(1).strip() if m else ""
 
 
 def citations(text):
-    """Moi id trich dan trong text, theo thu tu xuat hien: 'I1', 'X', 'C3', 'K:H1-Flow_Duration'.
-    Chap nhan nhieu id trong mot ngoac: [X, K:H1-X]."""
+    """Every cited id in order of appearance; several ids may share one bracket, as in [X, K:H1-X]."""
     out = []
     for m in _BRACKET_RE.finditer(text or ""):
         for tok in re.split(r"[,;]", m.group(1)):
@@ -438,13 +398,12 @@ def citations(text):
     return out
 
 
-# dong "truong" khong tinh vao do phu trich dan (vd "Mitigations: not available ..." khi nhan khong co doan G)
+# "Mitigations: not available ..." and similar field lines do not count towards citation coverage
 _FIELD_RE = re.compile(r"^\s*[-*]?\s*\**\s*(mitigations?|technique|tactic)\s*:", re.IGNORECASE)
 
 
 def cited_units(text):
-    """Do phu trich dan cua mot muc: tach thanh cau (theo dong / gach dau dong, roi theo dau cham), bo dong truong
-    va cau qua ngan; tra (so cau, so cau co it nhat mot id)."""
+    """(sentences, sentences with at least one citation) of a section; field lines and fragments are skipped."""
     n = cited = 0
     for line in (text or "").splitlines():
         line = line.strip()
@@ -459,13 +418,8 @@ def cited_units(text):
 
 
 def parse_report(raw, allowed_ids=None):
-    """Tach cac phan may doc duoc tu 4 muc VLM viet.
-
-    Tra: sections (theo SECTION_NAMES), n_sections (so muc 1-4 tim thay), extra_sections (tieu de so khac 1-4),
-    citations / citations_by_section, unknown_citations (id khong co trong prompt), n_units / n_cited_units (do phu
-    trich dan tren muc 2-4, khong tinh tom tat), mitigations_chosen (doan G trich o muc 4), technique_ids (ma T####
-    VLM viet trong van ban, KHONG tinh ma nam trong ngoac trich dan [K:...]), parse_error.
-    """
+    """Machine-readable parts of a report: sections, citations (and those absent from the prompt), citation coverage of
+    sections 2-4, mitigations cited in section 4, technique IDs written in the text, and format errors."""
     out = {"sections": {}, "n_sections": 0, "extra_sections": [], "n_units": 0, "n_cited_units": 0,
            "citations": [], "citations_by_section": {}, "mitigations_chosen": [], "unknown_citations": [],
            "technique_ids": [], "parse_error": None}
@@ -478,7 +432,7 @@ def parse_report(raw, allowed_ids=None):
         if s:
             out["sections"][name] = s
             out["citations_by_section"][name] = citations(s)
-            if name != "summary":           # do phu trich dan chi tinh muc 2-4
+            if name != "summary":           # coverage is counted on sections 2-4
                 n, c = cited_units(s)
                 out["n_units"] += n
                 out["n_cited_units"] += c

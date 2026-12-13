@@ -1,64 +1,147 @@
-# UTS-URA: Toward Zero-Shot-Capable Network Intrusion Detection
+# ZETA
 
-Code của paper: Layer 1 (XGBoost tăng cường AE/SVDD, ràng buộc đơn điệu, TreeSHAP chính xác),
-SHAP-KNN Retriever trên không gian attribution, và báo cáo VLM có grounding MITRE ATT&CK.
-Chỉ chứa code và kết quả nhỏ; dữ liệu, split và checkpoint nằm ngoài repo (xem biến môi trường
-bên dưới).
+Code of the paper *ZETA: Real-time zero-day explainable NIDS with SHAP-guided retrieval and VLM threat analysis*.
 
-## Cấu trúc
+ZETA has two layers. Layer 1 scores every network flow with XGBoost on 83 flow features plus the latent vector and the
+reconstruction error of an autoencoder trained on benign traffic (AE-XGBoost). Layer 2 runs on alerts only: it looks up the
+alert's SHAP vector among known attacks, marks alerts without a close precedent, collects ATT&CK passages, and has a
+vision-language model write a report that cites this evidence.
+
+The repository holds the code. Data splits, checkpoints, scores, SHAP vectors and reports are in a separate folder,
+`ZETA_artifacts` (6.6 GB): [TODO: download link].
+
+## Repository
 
 ```
 UTS_URA/
-├── LAYER1/                    Layer 1, Protocol A (14 fold leave-one-attack-out) — Section 3.2–3.3
-│   ├── config/labels.json
-│   ├── 01_cleaning/           raw CSV → parquet đã làm sạch, theo nhãn
-│   ├── 02_splits/             split LOAO dùng trong paper (build_splits.py): benign 700K → 560K train / 140K val
-│   ├── 03_training/           train XGBoost-only, AE-only, SVDD-only, CLAD, AE-XGBoost, SVDD-XGBoost
-│   │   │                      (config common/xgb_config.py, hybrid: common/xgb_config_mono.py)
-│   │   │                      train_protocol_b.py: model Layer 1 triển khai (Protocol B, full label),
-│   │   │                      ngưỡng FPR α = 0.5% → $UTS_DATA/artifacts/layer1/<variant>/
-│   │   └── baselines/         code train các baseline mở rộng (baseline study)
-│   ├── 04_experiments/        đánh giá RQ1/RQ2: layer1_results.ipynb (bảng), layer1_extras.ipynb — xem 04_experiments/README.md
-│   └── output/                scores/ (cache điểm), tables/ (bảng, hình, verify, latency)
-│
-├── LAYER2/                    Retrieval + VLM, Protocol B — Section 3.4–3.7
-│   ├── gate/                  engine.py: nạp checkpoint Layer 1 → p(x) + TreeSHAP (cả hai protocol); không train
-│   ├── retrieval/             reference_set.py (tập R), retriever.py (L2 → top-3 + novelty), novelty.py (cờ zero-day)
-│   ├── evidence/              build.py (context + 5 ảnh của một alert), bundle.py (bundle gửi Kaggle)
-│   ├── vlm/                   runner.py (Qwen2.5-VL)
-│   ├── utils/                 plot_shap.py, plot_flow.py, io.py
-│   ├── pipeline.py, prompts.py, config.py, metrics.py
-│   ├── knowledge_base/        profile MITRE ATT&CK + profiles.py (nhãn → profile)
-│   ├── experiments/           thí nghiệm theo RQ — xem experiments/README.md (bảng paper → script)
-│   └── output/                kết quả đã chạy, theo RQ
-│
-└── project_root/              demo live: TShark → CICFlowMeter → các thành phần của LAYER2
-    ├── main.py
-    └── core/capture/          sniffer.py, flow_columns.py (đổi tên cột CICFlowMeter)
+├── zeta_paths.py                 every input and output location, set by environment variables
+├── requirements.txt
+├── LAYER1/                       detection
+│   ├── data_prep/                corrected CSE-CIC-IDS2018 -> benign sets B1-B3, attack splits (Tables 3 and 4)
+│   ├── models/                   autoencoder and mixture of Deep SVDD spheres
+│   ├── training/                 XGBoost, AE-XGBoost, SVDD-XGBoost, Random Forest
+│   ├── baselines/                KNN and CLAD training; scoring of LightGBM, SVM, Deep SVDD and OptIForest
+│   └── evaluation/               Table 5 and Figure 6
+└── LAYER2/                       explanation of alerts
+    ├── config.py                 settings used in the paper
+    ├── layer1_engine.py          one AE-XGBoost checkpoint: score and exact TreeSHAP
+    ├── retrieval/                reference lookup: label, novelty score, flag
+    ├── knowledge_base/           passages on ATT&CK, flow features, protocols and ports; see its README
+    ├── evidence/, utils/         evidence of one alert: contrast table and five images
+    ├── prompts.py                prompt templates and report parser
+    ├── vlm/                      Qwen3-VL-32B-Instruct
+    ├── pipeline.py               one alert from flow to report
+    ├── tests/
+    └── experiments/
+        ├── rq2_retrieval/        Table 6 and Figure 7
+        └── rq3_reports/          Tables 7 and 8
 ```
 
-## Tra từ paper sang code
+## Setup
 
-`LAYER1/04_experiments/README.md` (RQ1, RQ2) và `LAYER2/experiments/README.md` (RQ3–RQ5) liệt kê
-từng bảng của Section 5 cùng script và file output sinh ra nó.
-
-## Biến môi trường
-
-| Biến | Ý nghĩa | Ví dụ (máy local) |
-|---|---|---|
-| `UTS_DATA` | `data/` và `artifacts/` của LAYER2 | `D:\UTS_RS\workspace\LAYER2` |
-| `UTS_BENCH` | split và checkpoint Protocol A | `D:\UTS_RS\workspace\zeroshot_benchmark` |
-| `UTS_LAYER1_CODE` | `models/`, `common/` của Layer 1 | `<repo>\LAYER1\03_training` |
-| `UTS_RESULTS` | nơi ghi kết quả thí nghiệm RQ3–RQ5 | mặc định `LAYER2/output` |
-| `UTS_L1_RESULTS` | nơi ghi kết quả RQ1/RQ2 | mặc định `LAYER1/output` |
-
-## Demo live
+Python 3.11.
 
 ```bash
-python project_root/main.py --mode 1   # chỉ bắt gói tin + CICFlowMeter
-python project_root/main.py --mode 2   # + Layer 1, TreeSHAP, top-3 ứng viên, cờ zero-day
-python project_root/main.py --mode 3   # + báo cáo Qwen2.5-VL 7B cho từng alert
+pip install -r requirements.txt
+export ZETA_ARTIFACTS=/path/to/ZETA_artifacts      # default: the folder ZETA_artifacts next to this repository
 ```
 
-Cần `tshark`, CICFlowMeter, và (mode 3) Qwen2.5-VL 7B. Mode 2/3 nạp model và tập tham chiếu
-từ `UTS_DATA`.
+Results are written to `results/` (`ZETA_OUT`). The other variables are described in `zeta_paths.py`.
+
+## Tables and figures
+
+These scripts read the released artifacts and print the numbers of the paper. None of them needs a GPU.
+
+| Paper | Command | Reads |
+|---|---|---|
+| Table 5 | `python LAYER1/evaluation/table_layer1.py` | detector scores |
+| Figure 6 | `python LAYER1/evaluation/fig_sensitivity.py` | detector scores |
+| Table 6 | `python LAYER2/experiments/rq2_retrieval/table_retrieval.py` (about 20 min) | reference sets |
+| Figure 7 | `python LAYER2/experiments/rq2_retrieval/fig_tsne.py` | reference sets |
+| Table 7 | `python LAYER2/experiments/rq3_reports/table_reports.py` | judge ratings |
+| Table 8 | `python LAYER2/experiments/rq3_reports/table_latency.py` | measured times |
+
+The positions of the points in Figure 7 change slightly with the version of scikit-learn.
+
+## Running the experiments again
+
+Each step reads the output of the step before it. With the released artifacts in place, any step can be run on its own.
+
+**1. Data.** Download `CSECICIDS2018_improved.zip` from the
+[dataset page](https://intrusion-detection.distrinet-research.be/CNS2022/CSECICIDS2018.html) of Liu et al. (2022).
+
+```bash
+export ZETA_RAW_ZIP=/path/to/CSECICIDS2018_improved.zip
+export ZETA_WF_DATA=/path/to/new_splits            # keeps the released splits untouched
+cd LAYER1/data_prep
+python 01_count_labels.py && python 02_build_attack_pool.py && python 03_split_attacks.py && python 04_build_walkforward.py
+```
+
+**2. Detectors.** One model is trained for each benign set, seed and withheld campaign: 3 × 3 × 7 = 63 runs per detector.
+
+```bash
+export ZETA_LAYER1=/path/to/new_models
+for SET in B1 B2 B3; do python LAYER1/training/train_detectors.py $SET; done
+```
+
+The encoders and XGBoost run on the CPU, XGBoost with two threads: its row sampling depends on the number of threads. With the
+library versions of `requirements.txt`, the run B1, seed 0, *Web* gives the same trees and scores as the released XGBoost, AE-XGBoost and
+SVDD-XGBoost models.
+
+**3. Baselines.** `train_knn.py` and `train_clad.py` train and score these two baselines; both need a CUDA GPU. For LightGBM,
+SVM, Deep SVDD and OptIForest the repository has the checkpoints and the scoring code, but not the training scripts:
+
+```bash
+python LAYER1/baselines/score_checkpoints.py --models lightgbm svm deep_svdd
+OPTIFOREST_DIR=/path/to/OptIForest python LAYER1/baselines/score_checkpoints.py --models optiforest
+```
+
+Existing score files are skipped. OptIForest needs its [official code](https://github.com/xiagll/OptIForest).
+
+**4. Retrieval.** `bash LAYER2/experiments/rq2_retrieval/run_all.sh` computes the SHAP vectors and novelty scores of all 63 runs,
+about 10 minutes each on a laptop CPU.
+
+**5. Reports.** In `LAYER2/experiments/rq3_reports/`:
+
+```bash
+python 01_prepare_alerts.py                        # 70 alerts, their reference set and the novelty threshold
+python 02_build_evidence.py --check                # evidence, images and prompts; compares the prompts with the released run
+modal run 03_run_vlm_modal.py                      # reports, on one A100 80 GB at modal.com
+GEMINI_API_KEY=... python 04_judge_reports.py      # faithfulness and groundedness, Gemini 3.5 Flash-Lite
+python measure_cpu_latency.py                      # time of Layer 1 and TreeSHAP for one flow
+```
+
+Steps 3 and 4 call paid services. Judge ratings can change between runs; the ratings behind Table 7 are in the artifacts.
+
+**Tests.** `python LAYER2/tests/test_layer2.py` and `python LAYER2/knowledge_base/tests/test_retrieve.py`.
+
+## Artifacts
+
+`<set>` is B1, B2 or B3, `<s>` the seed (0-2), `<campaign>` the withheld campaign. `S0` is the set of 83 features.
+
+```
+ZETA_artifacts/
+├── data/wf2018/                  splits.json, <set>/benign_{train,val,test}.parquet, attacks/attack_{train,val,all}.parquet
+├── layer1/<set>/
+│   ├── encoders/seed_<s>/S0/     scaler, autoencoder, SVDD spheres
+│   ├── models/<model>/S0/seed_<s>/<campaign>/      model.ubj or model.joblib, meta.json
+│   └── scores/<model>/S0/seed_<s>/<campaign>.npz
+├── baselines/
+│   ├── checkpoints/<model>/<set>/
+│   └── scores/<model>/<set>/seed_<s>/<campaign>.npz
+├── reference_sets/<set>/seed_<s>/<campaign>/
+│   ├── ae_xgb_S0.npz             SHAP vectors of the reference attacks, the known alerts and the withheld alerts
+│   └── novelty_scores_S0.npz
+└── results/
+    ├── rq3_reports/<alert>/      evidence, prompt and report of each of the 70 alerts
+    ├── rq3_judge/                ratings of every claim and sentence
+    └── rq3_latency/
+```
+
+The `.pkl` and `.joblib` files run code when they are loaded. Load only the copies published with the paper.
+
+## License and citation
+
+[TODO: license]
+
+[TODO: BibTeX entry]

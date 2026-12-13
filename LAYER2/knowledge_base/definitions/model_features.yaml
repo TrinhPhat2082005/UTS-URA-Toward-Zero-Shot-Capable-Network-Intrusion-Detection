@@ -1,9 +1,7 @@
-# H1 cho cac chieu KHONG co dong dinh nghia trong ReadMe CICFlowMeter:
-#   - Dst Port, Protocol: ReadMe khong liet ke; dinh nghia theo trang dataset UNB + ma nguon 2018.
-#   - cac chieu Layer 1 (variant ae_xgboost) them vao cac cot CSV: cau don gian "feature them cua mo hinh, khong phai
-#     truong cua ban ghi luong" + dinh nghia chung (latent = mot toa do cua dau ra bottleneck; recon error = sai so binh
-#     phuong trung binh), trich models/autoencoder.py (da commit; encoders.py cua walk-forward dung cung lop nay).
-#     Cac chieu latent gop thanh MOT doan. Khong dien giai them.
+# H1 of the inputs without a sentence in the CICFlowMeter ReadMe:
+#   Dst Port, Protocol    from the dataset page and the extractor code (original release)
+#   ae_*                  inputs that Layer 1 adds to the flow features, quoted from LAYER1/models/autoencoder.py;
+#                         the 16 latent coordinates share one passage
 
 - pid: H1-Dst_Port
   applies_to: [Dst Port]
@@ -16,8 +14,7 @@
 
 - pid: H1-Protocol
   applies_to: [Protocol]
-  # gia tri giao thuc IANA ma bo trich xuat 2018 ghi (0 = khong tim thay header, khong phai so IANA); part_protocol.py
-  # chi sinh H2-PROTO cho cac so nay, retrieve.py chi chon H2-PROTO-n khi n nam trong danh sach
+  # IANA protocol numbers the 2018 extractor writes; 0 means that no header was found. Only these get an H2-PROTO passage.
   protocol_iana_values: [6, 17]
   text: "Transport protocol of the flow as an IP protocol number: the extractor writes 6 for TCP, 17 for UDP, and 0 when neither header was found."
   support:

@@ -1,12 +1,10 @@
-"""
-Buoc 1 cua KB: tai moi nguon trong sources.yaml ve $UTS_DATA/kb_sources/raw/<id>/ va khoa bang sha256
-(nguon `manual`: file dat tay vao raw/<id>/, script chi khoa sha256).
+"""Download every source of sources.yaml into <ZETA_KB_SOURCES>/<id>/ and lock it by sha256.
 
-    python LAYER2/knowledge_base/build/fetch_sources.py            # tai nguon con thieu, ghi lock
-    python LAYER2/knowledge_base/build/fetch_sources.py --verify   # khong tai; so sha256 voi lock
+  python fetch_sources.py              download what is missing and write store/sources.lock.json
+  python fetch_sources.py --verify     no download: compare the files with the lock
 
-Lock (store/sources.lock.json) duoc commit; file nguon thi khong (dung luong, giay phep). Nguoi khac
-tai lai bang script nay va --verify cho biet file co dung la file da dung de build KB khong.
+The lock is part of the repository, the source files are not (size and licences). A `manual` source cannot be downloaded
+automatically and is copied by hand into its folder.
 """
 from __future__ import annotations
 
@@ -21,7 +19,7 @@ UA = "Mozilla/5.0 (research knowledge-base builder)"
 
 
 def _ssl_context():
-    """Kho chung chi cua Windows trong ai_env bi loi (ASN1 NOT_ENOUGH_DATA): dung certifi neu co."""
+    """Use certifi when it is installed; some Windows certificate stores cannot be parsed by OpenSSL."""
     import ssl
     try:
         import certifi
@@ -37,30 +35,10 @@ def download(url, dest):
         f.write(r.read())
 
 
-def _git_state(rel_path):
-    """(commit cuoi cung cham toi file, file co thay doi chua commit?) cho nguon local."""
-    import subprocess
-    run = lambda *a: subprocess.run(["git", "-C", str(C.REPO_DIR), *a], capture_output=True, text=True)
-    commit = run("log", "-1", "--format=%H", "--", rel_path).stdout.strip() or None
-    dirty = bool(run("status", "--porcelain", "--", rel_path).stdout.strip())
-    return commit, dirty
-
-
-def _git_state(rel_path):
-    """(commit cuoi cung cham toi file, file co thay doi chua commit?) cho nguon local."""
-    import subprocess
-
-    def run(*a):
-        return subprocess.run(["git", "-C", str(C.REPO_DIR), *a], capture_output=True, text=True)
-    commit = run("log", "-1", "--format=%H", "--", rel_path).stdout.strip() or None
-    dirty = bool(run("status", "--porcelain", "--", rel_path).stdout.strip())
-    return commit, dirty
-
-
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--verify", action="store_true", help="khong tai, chi so sha256 voi lock")
-    ap.add_argument("--refresh", action="store_true", help="tai lai ca file da co")
+    ap.add_argument("--verify", action="store_true", help="compare the files with the lock, download nothing")
+    ap.add_argument("--refresh", action="store_true", help="download existing files again")
     args = ap.parse_args()
 
     sources, lock = C.load_sources(), C.load_lock()
@@ -76,43 +54,37 @@ def main():
                 print(f"  [{'ok ' if ok else 'BAD'}] {sid}/{f['name']}")
                 continue
             if f.get("manual"):
-                # nguon khong tai tu dong duoc (vd PDF IEEE co ban quyen): file phai duoc dat tay vao raw/<id>/
                 if not path.exists():
-                    raise SystemExit(f"thieu file dat tay {path}: {f.get('note', '')}")
+                    raise SystemExit(f"copy this file by hand: {path}: {f.get('note', '')}")
                 if f["name"] not in entry["files"]:
                     entry["retrieved"] = today
                 entry["files"][f["name"]] = {"manual": True, "sha256": C.sha256_file(path),
                                              "bytes": path.stat().st_size}
                 continue
             if args.refresh or not path.exists():
-                print(f"  tai {sid}/{f['name']} ...", flush=True)
+                print(f"  downloading {sid}/{f['name']} ...", flush=True)
                 download(f["url"], path)
                 entry["retrieved"] = today
             entry["files"][f["name"]] = {"url": f["url"], "sha256": C.sha256_file(path),
                                          "bytes": path.stat().st_size}
         for f in spec.get("local", []):
-            # file trong repo: bam noi dung LF (CRLF tren Windows) va ghi commit cuoi cung cham toi file (4.5)
             path = C.source_path(sid, f["name"])
             sha = C.sha256_lf(path)
-            commit, dirty = _git_state(f["path"])
             if args.verify:
                 ok = sha == entry["files"].get(f["name"], {}).get("sha256")
                 bad += not ok
-                note = " (co thay doi chua commit)" if dirty else ""
-                print(f"  [{'ok ' if ok else 'CHANGED'}] {sid}/{f['name']} (file trong repo){note}")
+                print(f"  [{'ok ' if ok else 'CHANGED'}] {sid}/{f['name']} (file of this repository)")
                 continue
-            if dirty:
-                raise SystemExit(f"{f['path']} co thay doi chua commit: commit truoc khi khoa nguon {sid}")
             entry["files"][f["name"]] = {"path": f["path"], "sha256": sha,
-                                         "bytes": len(path.read_bytes().replace(b"\r\n", b"\n")), "commit": commit}
+                                         "bytes": len(path.read_bytes().replace(b"\r\n", b"\n"))}
             entry["retrieved"] = today
         entry["version"] = spec["version"]
         lock[sid] = entry
     if args.verify:
-        print(f"\n{bad} file khong khop lock" if bad else "\nmoi file khop lock")
+        print(f"\n{bad} files differ from the lock" if bad else "\nevery file matches the lock")
         sys.exit(1 if bad else 0)
     C.write_json(C.LOCK_JSON, lock)
-    print(f"-> {C.LOCK_JSON} ({len(lock)} nguon); file nguon o {C.SOURCES_DIR}")
+    print(f"-> {C.LOCK_JSON} ({len(lock)} sources); files in {C.SOURCES_DIR}")
 
 
 if __name__ == "__main__":

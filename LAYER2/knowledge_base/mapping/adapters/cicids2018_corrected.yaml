@@ -1,19 +1,15 @@
-# ADAPTER: nhan cua MOT trien khai -> technique ATT&CK. Day la phan DUY NHAT cua KB phu thuoc du lieu; tri thuc
-# technique (B, G) lay khoa theo technique ID, dinh nghia feature (H1) theo bo trich xuat, giao thuc (H2) theo IANA/RFC.
-# Doi dataset hay moi truong -> chi thay file nay (va tap tham chieu R).
+# Labels of the corrected CSE-CIC-IDS2018 release (Liu et al. 2022) -> ATT&CK technique. This file is the only part of the
+# knowledge base that depends on the dataset: another dataset needs another file of this kind.
 #
 # provenance.kind:
-#   published   bang nhan -> technique da cong bo, trich nguyen van (validate.py kiem quote trong nguon da khoa,
-#               va moi ID cua entries phai nam trong quote)
-#   emulation   nguoi van hanh gia lap tan cong theo mot technique ID biet truoc (vd Atomic Red Team, CALDERA)
-#               roi gan nhan cho cac canh bao thu duoc
-#   analyst     nguoi phan tich gan technique cho nhan (nguon khong noi truc tiep nhan nay voi technique); support
-#               (neu co) la dong nguon lien quan; VLM chi thay "analyst assignment", ly do nam trong basis
-# basis: ly do noi nhan cua trien khai voi dong cua nguon (khong gui VLM; in ra build_report.md de duyet).
+#   published   from a published table; the quoted row must contain every id of the entries
+#   emulation   an operator emulated the technique and labelled the resulting alerts
+#   analyst     assigned by an analyst; the report then says "analyst assignment"
+# basis: why this label and the quoted row denote the same attack (printed in build_report.md, not sent to the VLM).
 #
-# Ban nay: nhan cua ban CSE-CIC-IDS2018 da sua (Liu et al. 2022) noi voi Table II cua Borisenko et al. 2022 (viet cho
-# nhan ban goc) theo chien dich: cung cong cu, cung ngay tan cong. Ban sua bo FTP-BruteForce va DoS-SlowHTTPTest
-# (khong co luong thanh cong) va tach Infiltration thanh ba nhan con.
+# Table II of Borisenko et al. 2022 uses the labels of the original release; they are matched by campaign, i.e. the same tool
+# on the same day. The corrected release drops FTP-BruteForce and DoS-SlowHTTPTest, which have no successful flow, and splits
+# Infiltration into three labels.
 
 id: cicids2018_corrected
 release: "CSE-CIC-IDS2018, corrected release (Liu et al. 2022)"
@@ -77,7 +73,7 @@ labels:
     provenance: {kind: published, src: borisenko-2022, locator: "Table II, row 14",
                  quote: '14 Bot Resource Developm ent (TA0042) Acquire Infrastructur e (T1583) Botnet (T1583.005) Ares, Zeus Collection (TA0009) Screen Capture (T1113) - screenshots'}
     basis: "the row names the Ares botnet; same campaign as Bot"
-  # Row 13 (Infiltration) gan moi technique voi mot cong cu; ban sua tach dung cac cong cu do thanh nhan con.
+  # Row 13 assigns each technique to a tool; the corrected release splits Infiltration by these tools.
   Infiltration - NMAP Portscan:
     entries: [{tactic: TA0007, technique: T1046, sub_technique: null}]
     provenance: {kind: published, src: borisenko-2022, locator: "Table II, row 13",

@@ -1,6 +1,6 @@
 # Knowledge base build report
 
-Built 2026-12-03 | passages.jsonl sha256 `4e3b18e54e1d3e9b24a701e62b64846e1588ae80097d7a8b38c378c2f7717b43`
+Built 2026-12-13 | passages.jsonl sha256 `4e3b18e54e1d3e9b24a701e62b64846e1588ae80097d7a8b38c378c2f7717b43`
 
 Validation: **passed** (every quote verbatim in its locked source, Borisenko key matches, coverage complete)
 
@@ -26,7 +26,7 @@ Validation: **passed** (every quote verbatim in its locked source, Borisenko key
 | distrinet-2018 | audit | page retrieved on the date in sources.lock.json | 2026-11-13 | CSECICIDS2018.html `c9edddbcba99` |
 | java8-hashmap | platform | Java SE 8 | 2026-11-13 | HashMap.html `8f718a56aa37` |
 | java8-jls | platform | Java SE 8 | 2026-11-13 | jls-4.html `f99deeffe02e` |
-| layer1-code | system | git: commit of each file recorded in sources.lock.json | 2026-12-03 | autoencoder.py `0321d6c1fd5a`; train_protocol_b.py `a873c3c549c2` |
+| layer1-code | system | sha256 of the file in sources.lock.json | 2026-12-13 | autoencoder.py `b1186fb75fac` |
 | borisenko-2022 | mapping | published version (IEEE Xplore) | 2026-11-14 | borisenko2022.pdf `d99c624b042f` |
 | engelen-2021-doc | audit | page retrieved on the date in sources.lock.json | 2026-11-14 | extended_doc.html `770d19e58d78` |
 | cicflowmeter-distrinet | tool | git 13a061520b862d605eea746c79ca4033b30d98fc (2022-10-20) | 2026-12-03 | FlowFeature.java `3ee80c7a1502`; BasicFlow.java `6dbf93596ccf`; FlowGenerator.java `45daf2642ad7`; PacketReader.java `35d85299e45e`; ProtocolEnum.java `8e14ae358228`; LICENSE.txt `5099a535f59d`; BasicPacketInfo.java `c8cad5b40d32` |

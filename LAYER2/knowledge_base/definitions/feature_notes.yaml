@@ -1,15 +1,10 @@
-# Dinh nghia cot theo dung phien ban CICFlowMeter-V3 ma CSE-CIC-IDS2018 dung (ma nguon @50d668db). Gan vao doan
-# H1 cua cot o `applies_to`. Khi ReadMe va ma nguon cua phien ban nay khac nhau, dinh nghia theo ma nguon.
-#
-# Moi `text` la dinh nghia (tieng Anh) chi noi dieu ma `support` cho thay: dong code nguyen van tai 50d668db, tai
-# lieu Java/RFC/OpenJDK, hoac tai lieu doc lap ve CICFlowMeter (Engelen et al. 2021, trang DistriNet cua
-# Liu et al. 2022). validate.py kiem moi quote nguyen van. KHONG co so lieu tu tinh tu dataset.
+# How CICFlowMeter-V3 at 50d668db computes the columns of the original release, attached to the H1 passages in `applies_to`.
+# Each `text` says only what `support` shows: source lines, Java, RFC or OpenJDK documents, or the published re-analyses.
 #
 # relation:
-#   replaces  ReadMe khong dung voi phien ban 2018 -> part_feature.py dung cac ghi chu nay lam dinh nghia cua cot
-#             (ReadMe khong vao text gui VLM). Cau `text` phai tu dung duoc.
-#   adds      ReadMe dung nhung thieu -> giu ReadMe, them ghi chu phia sau.
-# {holds} / {named}: part_feature.py dien co ma cot THUC SU chua / co trong ten cot (build/flag_order.py).
+#   replaces  the ReadMe does not match the code of this version: the note is the definition of the column
+#   adds      the ReadMe is right but incomplete: the note follows its sentence
+# {holds} / {named}: the flag the column holds / the flag in its name (build/flag_order.py).
 
 - id: XN-TIME-MICROSECONDS
   relation: adds
@@ -86,7 +81,7 @@
     - {src: engelen-2021-doc, locator: "extended_doc.html, Flow Construction, TCP flag count",
        quote: 'As a result, this issue may affect any dataset that was generated with the CICFlowMeter-V3 tool before this fix was implemented.'}
 
-# Bang "cot -> co thuc chua" do build/flag_order.py tinh lai tu ma nguon 2018 va thuat toan HashMap cua OpenJDK 8.
+# The flag held by each column is computed in build/flag_order.py from the source code and the HashMap of OpenJDK 8.
 - id: XN-FLAG-ORDER
   relation: replaces
   applies_to: [FIN Flag Cnt, SYN Flag Cnt, RST Flag Cnt, PSH Flag Cnt, URG Flag Cnt, CWE Flag Count, ECE Flag Cnt]

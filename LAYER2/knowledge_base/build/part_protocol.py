@@ -1,17 +1,11 @@
-"""
-H2 — Giao thuc, cong, co TCP: dinh nghia chuan (IANA, IETF), khong lien quan toi dataset.
+"""H2: protocols, ports and TCP flags, from IANA and the IETF.
 
-  - H2-PROTO-<n>: dong dang ky IANA Protocol Numbers (rendered, chi thong tin cua registry). n = cac so ma bo trich
-    xuat ghi (protocol_iana_values: H1-Protocol 2018 trong model_features.yaml, extractors/*.yaml); trich dan ma nguon
-    nam o doan H1 cua cot Protocol, khong o day. Gia tri 0 cua bo trich xuat la "khong xac dinh", khong phai so IANA 0.
-  - H2-PORT-<p>: MOI cong co dang ky ten dich vu trong IANA Service Name and Transport Protocol Port Number
-    Registry (tcp/udp), ghep tu dong tu cac dong cua registry; khong co buoc chon loc.
-  - H2-PORT-NOTE: cau nguyen van RFC 6335 sec. 9 (dang ky cong khong cho biet flow dung dich vu nao);
-    retrieve.py dua kem moi khi chon mot doan cong.
-  - H2-FLAG-<F>: dinh nghia 8 co trong RFC 9293 muc 3.1, NGUYEN VAN; H2-FLAG-ECN-SETUP: RFC 3168 (SYN co ca ECE
-    va CWR). retrieve.py chon doan cua co MA COT THUC SU CHUA (flag_order.flag_column_holds), khong theo ten cot.
-
-    khoa {"protocol": 6} | {"port": 80} | {"flag": "RST"}
+  H2-PROTO-<n>        row of the IANA Protocol Numbers registry, for the numbers the extractors write         rendered
+                      (their value 0 means "not identified", not IANA 0)
+  H2-PORT-<p>         every tcp or udp port with a service name in the IANA registry, without selection       rendered
+  H2-PORT-NOTE        RFC 6335, Section 9: a registered port does not tell which service is used              verbatim
+  H2-FLAG-<F>         the eight flags of RFC 9293, Section 3.1                                                verbatim
+  H2-FLAG-ECN-SETUP   RFC 3168: a SYN with ECE and CWR                                                        verbatim
 """
 from __future__ import annotations
 
@@ -43,7 +37,7 @@ def _iana_rows(path):
 
 
 def _row_quote(fields):
-    """Cac o dau cua mot dong IANA, ghi lai DUNG nhu trong file CSV (o co dau phay / xuong dong nam trong "...")."""
+    """The first cells of an IANA row, quoted exactly as in the CSV file."""
     buf = io.StringIO()
     csv.writer(buf, lineterminator="").writerow(fields)
     return buf.getvalue()
@@ -57,12 +51,11 @@ def _port_passages():
         by_port[int(r[1])].append(r)
     out = []
     for port in sorted(by_port):
-        names = {}                                    # ten dich vu -> (transport, mo ta), giu thu tu registry
+        names = {}                                    # service -> transports and description, in registry order
         for r in by_port[port]:
             entry = names.setdefault(r[0], {"transports": [], "desc": r[3]})
             if r[2] not in entry["transports"]:
                 entry["transports"].append(r[2])
-        # mo ta IANA co the co xuong dong va dau cham cuoi: gop khoang trang, bo dau cham cuoi (support giu nguyen dong)
         services = "; ".join(f"'{n}' ({', '.join(e['transports'])})"
                              + (f": {C.normalize(e['desc']).rstrip('.')}" if e["desc"] else "")
                              for n, e in names.items())
@@ -75,17 +68,16 @@ def _port_passages():
 
 
 def protocol_values(ctx):
-    """Hop cac so giao thuc IANA ma cac bo trich xuat ghi (0 khong bao gio la so IANA o day)."""
+    """IANA protocol numbers that the extractors write."""
     vals = {v for e in ctx["model_features"] for v in e.get("protocol_iana_values", [])}
     vals |= set(ctx["dn"].get("protocol_iana_values", []))
     if 0 in vals:
-        raise ValueError("protocol_iana_values khong duoc chua 0 (gia tri mac dinh cua bo trich xuat, khong phai IANA 0)")
+        raise ValueError("protocol_iana_values must not contain 0, the default value of the extractors")
     return sorted(vals)
 
 
 def build(ctx):
     out = []
-    # --- giao thuc ------------------------------------------------------------------------------
     want = {str(v) for v in protocol_values(ctx)}
     for row in _iana_rows(C.source_path("iana-protocols", "protocol-numbers-1.csv")):
         if row and row[0] in want:
@@ -98,13 +90,11 @@ def build(ctx):
                                  support=[{"src": "iana-protocols", "locator": f"protocol-numbers-1.csv, row {num}",
                                            "quote": _row_quote(row[:5])}]))
     if want:
-        raise KeyError(f"so giao thuc {sorted(want)} khong co dong trong IANA protocol-numbers-1.csv")
-    # --- cong -----------------------------------------------------------------------------------
+        raise KeyError(f"protocol numbers {sorted(want)} are not in protocol-numbers-1.csv")
     out += _port_passages()
     out.append(C.passage("H2-PORT-NOTE", "H2", {"port": "note"}, "verbatim", PORT_NOTE_QUOTE,
                          title="What a registered port does not tell",
                          source={"src": "rfc6335", "locator": "Section 9, Security Considerations"}))
-    # --- co TCP ---------------------------------------------------------------------------------
     for flag, quote in FLAG_QUOTES.items():
         out.append(C.passage(f"H2-FLAG-{flag}", "H2", {"flag": flag}, "verbatim", quote, title=f"TCP flag {flag}",
                              source={"src": "rfc9293", "locator": "Section 3.1, Header Format, Control bits"}))

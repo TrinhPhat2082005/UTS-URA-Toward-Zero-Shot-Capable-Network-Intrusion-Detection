@@ -1,0 +1,24 @@
+# Python 3.11. Versions used for the results of the paper.
+numpy==2.4.6
+pandas==3.0.1
+pyarrow==23.0.1
+scikit-learn==1.8.0
+xgboost==3.2.0
+shap==0.51.0
+torch==2.5.1            # CUDA build (cu121) for the GPU scripts
+faiss-cpu==1.14.3
+matplotlib==3.10.8
+joblib==1.5.3
+PyYAML==6.0.2
+
+# LAYER1/baselines
+lightgbm==4.7.0
+threadpoolctl==3.6.0
+
+# LAYER2/knowledge_base/build (only to rebuild the knowledge base)
+certifi
+pypdf==6.19.0
+
+# LAYER2/experiments/rq3_reports. The packages of the GPU image are listed in 03_run_vlm_modal.py.
+modal==1.7.0
+google-genai

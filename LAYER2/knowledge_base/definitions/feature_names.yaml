@@ -1,5 +1,5 @@
-# SINH BANG MAY boi build/draft_features.py; sua tay chi o 'group'/'discrete' (phan loai cua tac gia).
-# Moi quote duoc validate.py so nguyen van voi file nguon da khoa sha256.
+# Columns of the original release, their line in the CICFlowMeter source and their sentence in the ReadMe. The file was
+# extracted by a script; only `group` and `discrete` were set by hand. validate.py compares every quotation with its source.
 - csv: Dst Port
   group: port
   discrete: true

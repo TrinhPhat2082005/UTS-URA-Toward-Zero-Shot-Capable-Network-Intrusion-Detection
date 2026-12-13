@@ -181,22 +181,15 @@
   "retrieved": "2026-11-13"
  },
  "layer1-code": {
-  "version": "git: commit of each file recorded in sources.lock.json",
+  "version": "sha256 of the file in sources.lock.json",
   "files": {
    "autoencoder.py": {
-    "path": "LAYER1/03_training/models/autoencoder.py",
-    "sha256": "0321d6c1fd5a4d1ccef38ccb9f408590890177477022f833bb54306d58d70ae5",
-    "bytes": 1870,
-    "commit": "13772d72b4d5f926d6dac06e3e06c786c1257a9c"
-   },
-   "train_protocol_b.py": {
-    "path": "LAYER1/03_training/train_protocol_b.py",
-    "sha256": "a873c3c549c20de559d005829f318594292c058804aa30ff613013ce73ab7c17",
-    "bytes": 22278,
-    "commit": "db4dd4239b9a9b95ca6715e3210eeeeb549910d4"
+    "path": "LAYER1/models/autoencoder.py",
+    "sha256": "b1186fb75facf1fd6263d4f0348aee59158f2568c0a726f38870204a769eebfd",
+    "bytes": 1528
    }
   },
-  "retrieved": "2026-12-03"
+  "retrieved": "2026-12-13"
  },
  "java8-jls": {
   "version": "Java SE 8",

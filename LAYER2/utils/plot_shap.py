@@ -1,17 +1,9 @@
-"""Anh SHAP waterfall cua mot alert (anh 1 trong 5 anh gui VLM; 4 anh con lai o plot_flow.py)."""
+"""SHAP waterfall of one alert [I1]."""
 
 
 def save_waterfall(shap_vector, model_input, feature_names, proba, out_png, base_value=0.0):
-    """Ve waterfall 12 dong dong gop lon nhat va luu ra out_png.
-
-    Args:
-        shap_vector: vector SHAP day du (95 chieu voi AE).
-        model_input: vector da scale + augmented ma model thuc su nhin thay; waterfall hien
-            gia tri nay, khong phai gia tri tho, de khop voi SHAP dang giai thich.
-        feature_names: ten cua TAT CA chieu trong shap_vector.
-        proba: p(x) cua Layer 1, in tren tieu de.
-        base_value: gia tri goc (bias, log-odds) cua XGBoost; 0.0 neu engine khong cung cap.
-    """
+    """Draw the 11 largest contributions and the rest as one bar. The value next to each feature name is the scaled
+    input of the model, which is what the contribution explains; raw values are in the flow record."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt

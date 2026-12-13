@@ -1,26 +1,22 @@
-"""
-Cot co nao trong CSV cua CSE-CIC-IDS2018 THUC SU chua co TCP nao (dinh nghia co theo phien ban CICFlowMeter-V3
-ma dataset dung, ma nguon @50d668db; bang chung trich dan nam o definitions/feature_notes.yaml, XN-FLAG-ORDER).
+"""Which TCP flag each flag column of the original CSE-CIC-IDS2018 release holds (CICFlowMeter-V3 source at 50d668db).
 
-CICFlowMeter 2018 giu 8 bo dem co trong java.util.HashMap, chen theo thu tu FIN, SYN, RST, PSH, ACK, URG, CWR,
-ECE, roi ghi CSV bang vong `for (key : flagCounts.keySet())`; tieu de cot thi co dinh theo ten. Thu tu duyet cua
-HashMap (OpenJDK 8: hash = h ^ (h >>> 16), bucket = hash & (n - 1), String.hashCode = 31*h + c) khong phai thu
-tu chen, nen gia tri bi ghi lech so voi ten cot. Ham duoi tinh lai dung thu tu do. Commit 6833ccd4 (06/2018)
-cua chinh CICFlowMeter bo vong lap nay va ghi co theo thu tu tuong minh.
+That version keeps its flag counters in a java.util.HashMap and writes the CSV by iterating over keySet(), while the column
+names have a fixed order. The iteration order of OpenJDK 8 (bucket = (h ^ (h >>> 16)) & (n - 1), h = String.hashCode) is not
+the insertion order, so values appear under other names. The evidence is quoted in definitions/feature_notes.yaml
+(XN-FLAG-ORDER). The corrected release used in the paper does not have this problem.
 """
 from __future__ import annotations
 
-FLAG_KEYS = ["FIN", "SYN", "RST", "PSH", "ACK", "URG", "CWR", "ECE"]          # thu tu put() trong initFlags()
-FLAG_COLUMNS = ["FIN Flag Cnt", "SYN Flag Cnt", "RST Flag Cnt", "PSH Flag Cnt",  # thu tu tieu de CSV (//50..57)
+FLAG_KEYS = ["FIN", "SYN", "RST", "PSH", "ACK", "URG", "CWR", "ECE"]          # order of put() in initFlags()
+FLAG_COLUMNS = ["FIN Flag Cnt", "SYN Flag Cnt", "RST Flag Cnt", "PSH Flag Cnt",  # order of the CSV header
                 "ACK Flag Cnt", "URG Flag Cnt", "CWE Flag Count", "ECE Flag Cnt"]
 FLAG_OF_NAME = {"FIN Flag Cnt": "FIN", "SYN Flag Cnt": "SYN", "RST Flag Cnt": "RST", "PSH Flag Cnt": "PSH",
                 "ACK Flag Cnt": "ACK", "URG Flag Cnt": "URG", "CWE Flag Count": "CWR", "ECE Flag Cnt": "ECE"}
-DIRECTIONAL = {"Fwd PSH Flags": "PSH", "Fwd URG Flags": "URG"}                  # ghi tuong minh, khong lech
+DIRECTIONAL = {"Fwd PSH Flags": "PSH", "Fwd URG Flags": "URG"}                  # written by name
 
 
 def java_hashmap_order(keys, capacity=16):
-    """Thu tu duyet cua java.util.HashMap (OpenJDK 8) voi khoa chuoi chen theo thu tu `keys` (8 khoa < 12 = 0.75*16
-    nen capacity giu 16)."""
+    """Iteration order of java.util.HashMap (OpenJDK 8); 8 keys stay below the resize limit of capacity 16."""
     def jhash(s):
         h = 0
         for ch in s:
@@ -34,7 +30,7 @@ def java_hashmap_order(keys, capacity=16):
 
 
 def flag_column_holds():
-    """{ten cot CSV: co ma cot do thuc su chua}; gom ca Fwd PSH/URG Flags (khong lech)."""
+    """{CSV column: TCP flag it holds}."""
     return {**dict(zip(FLAG_COLUMNS, java_hashmap_order(FLAG_KEYS))), **DIRECTIONAL}
 
 

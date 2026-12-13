@@ -1,11 +1,9 @@
-"""
-Build knowledge base: mapping/ + definitions/ + nguon da khoa  ->  store/passages.jsonl, index.json, build_report.md
+"""Build the knowledge base: mapping/ + definitions/ + locked sources -> store/{passages.jsonl, index.json, build_report.md}.
 
-    python LAYER2/knowledge_base/build/fetch_sources.py   # 1. tai + khoa nguon vao kb_sources/raw (mot lan)
-    python LAYER2/knowledge_base/build/build_kb.py        # 2. sinh doan + chi muc + bao cao + validate
+  python fetch_sources.py      1. download the sources once
+  python build_kb.py           2. write the passages, the index and the report, then validate them
 
-Moi phan cua KB la mot file part_*.py voi ham build(ctx) -> [passage]. Thu tu: M+B, H1, H2, H3, G.
-Khong co so lieu nao tinh tu dataset.
+Each part is a module part_*.py with build(ctx) -> [passage]. No number is computed from the dataset.
 """
 from __future__ import annotations
 
@@ -17,15 +15,13 @@ import common as C
 import mitre
 import part_artefact
 import part_feature
+import part_feature_dn
 import part_mitigation
 import part_protocol
 import part_technique
 import validate
 from flag_order import flag_column_holds
-from part_technique import technique_ids
-
-import part_feature_dn
-from part_technique import adapter_pid, adapter_technique_ids
+from part_technique import adapter_pid, adapter_technique_ids, technique_ids
 
 PARTS = [("M+B", part_technique), ("H1", part_feature), ("H1DN", part_feature_dn), ("H2", part_protocol),
          ("H3", part_artefact), ("G", part_mitigation)]
@@ -48,7 +44,8 @@ def load_ctx():
             "dn": part_feature_dn.load()}
 
 
-# Profile = (adapter nhan -> technique, bo trich xuat). Profile goc dung Table II truc tiep va H1/H3 cua CICFlowMeter 2018.
+# A profile pairs a label mapping with a feature extractor. The paper uses cicids2018_corrected; the parts of the original
+# release (Table II labels, CICFlowMeter of 2018) stay in the store but are not selected.
 PROFILES = {"cicids2018_corrected": {"adapter": "cicids2018_corrected", "extractor": "cicflowmeter-distrinet"}}
 
 
@@ -74,7 +71,7 @@ def build_profiles(ctx, pids):
 
 
 def build_index(ctx, passages, kb_sha):
-    """Chi muc nho cho retrieve.py (luc chay khong can yaml)."""
+    """Small index for retrieve.py, which reads no YAML."""
     pids = {p["pid"] for p in passages}
     labels = {}
     for label, tids in technique_ids(ctx["mapping"]).items():
@@ -85,16 +82,13 @@ def build_index(ctx, passages, kb_sha):
             "detection": {t: f"B-DET-{t}" in pids for t in tids},
         }
     return {"kb_sha256": kb_sha, "labels": labels, "flag_column_holds": flag_column_holds(),
-            # cot roi rac (cong, giao thuc, co, Init Win): contrast ghi tan suat, khong lay trung binh
+            # discrete columns: the contrast table compares frequencies, not means
             "discrete_features": [f["csv"] for f in ctx["feature_names"] if f["discrete"]],
-            # so giao thuc IANA bo trich xuat 2018 ghi (H1-Protocol, model_features.yaml); retrieve chi chon H2-PROTO nay
             "protocol_iana_values": [v for e in ctx["model_features"] for v in e.get("protocol_iana_values", [])],
             "profiles": build_profiles(ctx, pids)}
 
 
-# ----------------------------------------------------------------------------------------------
-# Bao cao de duyet
-# ----------------------------------------------------------------------------------------------
+# --- report for human review -----------------------------------------------------------------------
 def _ev(e):
     return f"[{e['src']} | {e.get('locator', '')}] \"{e['quote']}\""
 
@@ -183,7 +177,7 @@ def main():
     passages = []
     for name, mod in PARTS:
         ps = mod.build(ctx)
-        print(f"  {name:<4} {len(ps):>5} doan  ({mod.__name__})")
+        print(f"  {name:<4} {len(ps):>5} passages  ({mod.__name__})")
         passages += ps
     C.PASSAGES_JSONL.parent.mkdir(parents=True, exist_ok=True)
     with open(C.PASSAGES_JSONL, "w", encoding="utf-8", newline="\n") as f:
@@ -194,11 +188,11 @@ def main():
     C.write_json(C.STORE_DIR / "index.json", index)
     errors = validate.run()
     (C.STORE_DIR / "build_report.md").write_text(report(passages, ctx, index, errors), encoding="utf-8", newline="\n")
-    print(f"-> {C.PASSAGES_JSONL} ({len(passages)} doan, sha256 {kb_sha[:16]})")
+    print(f"-> {C.PASSAGES_JSONL} ({len(passages)} passages, sha256 {kb_sha[:16]})")
     print(f"-> {C.STORE_DIR / 'build_report.md'}")
     for e in errors:
-        print("  LOI", e)
-    print("validate:", "OK" if not errors else f"{len(errors)} loi")
+        print("  ERROR", e)
+    print("validate:", "OK" if not errors else f"{len(errors)} errors")
     sys.exit(1 if errors else 0)
 
 

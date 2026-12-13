@@ -1,15 +1,10 @@
-"""
-H1 cua profile cicids2018_corrected: dinh nghia 83 cot cua bo trich xuat DistriNet @13a061520b
-(definitions/extractors/cicflowmeter-distrinet.yaml). Khoa theo bo trich xuat, khong theo nhan hay dataset.
+"""H1 used in the paper: the 83 columns of the DistriNet extractor (13a061520b) that produced the corrected release.
 
-  - Cot co trong `defined`: text viet tu ma nguon cua fork (defined, kem trich dan ma).
-  - Cot con lai: cau ReadMe CICFlowMeter, noi qua ten cot trong FlowFeature.java @master
-    (feature_names.yaml, code_master); kem trich dan ten cot trong FlowFeature.java cua fork (rendered).
-  - Khong co ghi chu nao ve loi, artefact hay chat luong du lieu (profile nay khong co H3).
+  column in `defined`    text written from the code of the fork, with the quoted lines                       defined
+  other columns          sentence of the CICFlowMeter ReadMe, matched by the column name in FlowFeature.java  rendered
+  H1-DN-DIRECTION        forward and backward as decided by the code of the fork                             defined
 
-    pid H1-DN-<cot>   khoa {"feature": <cot>, "extractor": "cicflowmeter-distrinet"}
-Feature cua autoencoder (H1-ae_*) dung chung voi profile goc (part_feature.py); chieu forward/backward
-la H1-DN-DIRECTION (muc `direction` cua yaml, viet tu ma fork), khong dung H1-DIRECTION cua ReadMe.
+Source: definitions/extractors/cicflowmeter-distrinet.yaml. Passage ids are H1-DN-<column>.
 """
 from __future__ import annotations
 
@@ -27,7 +22,7 @@ def load():
 
 
 def fork_entries():
-    """{ten cot: dong enum nguyen van} doc tu FlowFeature.java cua fork (nguon da khoa)."""
+    """{column: its enum line} of FlowFeature.java in the fork."""
     out = {}
     raw = C.source_path(EXTRACTOR, "FlowFeature.java").read_text(encoding="utf-8", errors="replace")
     for line in raw.splitlines():
@@ -38,7 +33,7 @@ def fork_entries():
 
 
 def master_readme(ctx):
-    """{ten cot @master: muc feature_names.yaml} (code_master la ten cot @master, vd "Total Fwd Packet")."""
+    """{column name in the master branch: entry of feature_names.yaml}, e.g. "Total Fwd Packet"."""
     out = {}
     for f in ctx["feature_names"]:
         m = re.search(r'\("([^"]+)"', f["code_master"]["quote"])
@@ -55,7 +50,7 @@ def build(ctx):
     out = []
     for col in d["columns"]:
         if col not in fork:
-            raise KeyError(f"cot {col!r} khong co trong FlowFeature.java cua {EXTRACTOR}")
+            raise KeyError(f"column {col!r} is not in FlowFeature.java of {EXTRACTOR}")
         name_ref = {"src": EXTRACTOR, "locator": "FlowFeature.java", "quote": fork[col]}
         m = master.get(col)
         group = d["groups"].get(col) or (m["group"] if m else "other")
@@ -67,11 +62,10 @@ def build(ctx):
             text = f"{col}: {dd}" + ("" if dd.endswith((".", ")")) else ".")
             support, kind = [m["readme"], name_ref], "rendered"
         else:
-            raise KeyError(f"cot {col!r}: khong co cau ReadMe va khong co trong `defined`")
+            raise KeyError(f"column {col!r} has neither a ReadMe sentence nor an entry in `defined`")
         out.append(C.passage(f"{prefix}{C.pid_safe(col)}", "H1",
                              {"feature": col, "group": group, "extractor": EXTRACTOR}, kind, text,
                              title=col, support=support))
-    # chieu forward/backward theo ma cua fork (thay H1-DIRECTION cua ReadMe trong profile nay)
     dr = d["direction"]
     out.append(C.passage(f"{prefix}DIRECTION", "H1", {"feature": "_direction", "group": "direction", "extractor": EXTRACTOR},
                          "defined", dr["text"], title="Forward and backward direction", support=dr["support"]))

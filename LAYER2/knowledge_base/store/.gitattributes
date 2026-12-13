@@ -1,2 +1,2 @@
-# Giu LF: sha256 cua passages.jsonl duoc ghi trong index.json va bundle_meta, khong duoc doi khi checkout
+# The sha256 of passages.jsonl is stored in index.json and in every run, so line ends must not change on checkout.
 * text eol=lf

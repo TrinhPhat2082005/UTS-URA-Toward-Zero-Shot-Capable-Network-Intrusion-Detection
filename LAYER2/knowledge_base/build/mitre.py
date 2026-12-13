@@ -1,8 +1,4 @@
-"""
-Doc ATT&CK v20.1 (bundle STIX 2.1, JSON) va CAPEC v3.9 (XML) bang thu vien chuan.
-
-Khong dung mitreattack-python: ca phan doc chi la tim object theo external_id va theo quan he
-"mitigates", du ngan de nguoi duyet doc het.
+"""Read ATT&CK v20.1 (STIX 2.1 bundle) and CAPEC v3.9 (XML) with the standard library.
 """
 from __future__ import annotations
 
@@ -16,9 +12,7 @@ import common as C
 CAPEC_NS = {"c": "http://capec.mitre.org/capec-3"}
 
 
-# ----------------------------------------------------------------------------------------------
-# ATT&CK
-# ----------------------------------------------------------------------------------------------
+# --- ATT&CK ----------------------------------------------------------------------------------------
 @lru_cache(maxsize=1)
 def _attack():
     path = C.source_path("attack-20.1", "enterprise-attack-20.1.json")
@@ -34,41 +28,33 @@ def _ext_id(obj):
 
 @lru_cache(maxsize=None)
 def technique(tid):
-    """{'id','name','tactics','description','stix_id'} cua technique (vd 'T1499.002')."""
+    """{id, name, tactics, description, stix_id} of a technique, e.g. T1499.002."""
     for o in _attack():
         if o["type"] == "attack-pattern" and _ext_id(o) == tid:
             return {"id": tid, "name": o["name"], "stix_id": o["id"],
                     "tactics": [p["phase_name"] for p in o.get("kill_chain_phases", [])],
                     "description": o.get("description", "")}
-    raise KeyError(f"ATT&CK 20.1 khong co technique {tid}")
-
-
-def first_paragraph(text):
-    return text.strip().split("\n\n")[0].strip()
+    raise KeyError(f"ATT&CK 20.1 has no technique {tid}")
 
 
 @lru_cache(maxsize=None)
 def tactic_name(ta_id):
-    """Ten tactic ATT&CK theo ID (vd 'TA0040' -> 'Impact')."""
+    """Name of a tactic, e.g. TA0040 -> Impact."""
     for o in _attack():
         if o["type"] == "x-mitre-tactic" and _ext_id(o) == ta_id:
             return o["name"]
-    raise KeyError(f"ATT&CK 20.1 khong co tactic {ta_id}")
+    raise KeyError(f"ATT&CK 20.1 has no tactic {ta_id}")
 
 
 NETWORK_COMPONENT_PREFIX = "Network"        # DC0078 Network Traffic Flow, DC0082 Network Connection Creation, DC0085 ...
 
 
 def network_analytics(tid):
-    """Analytic cua technique ma DA SO nguon log la data component mang (ten bat dau bang 'Network').
+    """Analytics of a technique for which at least half of the log sources are network data components.
 
-    He thong chi thay flow, khong thay tien trinh hay file tren may. Analytic chu yeu dua vao nguon log cua may
-    (Process Creation, File Creation, Application Log Content...) mo ta buoc khong quan sat duoc tu flow, nen bi bo:
-    chung chi lam dai context va de dan toi suy dien sai. Nguong: so component mang >= mot nua tong so component.
-
-    Duong noi trong ATT&CK v18+: x-mitre-detection-strategy --detects--> technique; strategy.x_mitre_analytic_refs
-    -> x-mitre-analytic; analytic.x_mitre_log_source_references[].x_mitre_data_component_ref -> data component.
-    Tra [{id, platforms, components, description}] sap theo ID, bo mo ta trung lap (cung text, khac platform)."""
+    The system sees flows only; analytics that rest on host logs describe steps a flow cannot show and are left out.
+    Path in ATT&CK v18 and later: detection strategy --detects--> technique; strategy -> analytic -> data component.
+    Returns [{id, platforms, components, description}] ordered by id, without repeated descriptions."""
     t = technique(tid)
     by_id = {o["id"]: o for o in _attack()}
     comp = {o["id"]: o["name"] for o in _attack() if o["type"] == "x-mitre-data-component"}
@@ -96,7 +82,7 @@ def network_analytics(tid):
 
 
 def mitigations(tid):
-    """[(M-id, ten, mo ta quan he)] cua technique, theo quan he 'mitigates', sap theo M-id."""
+    """[(mitigation id, name, description of the relationship)] of a technique, from `mitigates` relationships."""
     t = technique(tid)
     coa = {o["id"]: o for o in _attack() if o["type"] == "course-of-action"}
     out = []
@@ -108,9 +94,7 @@ def mitigations(tid):
     return sorted(out)
 
 
-# ----------------------------------------------------------------------------------------------
-# CAPEC
-# ----------------------------------------------------------------------------------------------
+# --- CAPEC -----------------------------------------------------------------------------------------
 @lru_cache(maxsize=1)
 def _capec():
     root = ET.parse(C.source_path("capec-3.9", "capec_v3.9.xml")).getroot()
@@ -124,7 +108,7 @@ def _capec():
                 maps.append("T" + e.text.strip())
         parents = [f"CAPEC-{r.get('CAPEC_ID')}" for r in ap.findall(".//c:Related_Attack_Pattern", CAPEC_NS)
                    if r.get("Nature") == "ChildOf"]
-        # Mitigations: noi cac nut con bang " " giong common._xml_text, de text van la chuoi con nguyen van cua nguon
+        # child nodes are joined by a space as in common._xml_text, so that the text stays verbatim
         mitig = [C.normalize(" ".join(m.itertext())) for m in ap.findall("c:Mitigations/c:Mitigation", CAPEC_NS)]
         out[f"CAPEC-{ap.get('ID')}"] = {
             "id": f"CAPEC-{ap.get('ID')}", "name": ap.get("Name"), "status": ap.get("Status"),
@@ -139,13 +123,12 @@ def capec(cid):
 
 
 def capec_linked(tid):
-    """Moi muc CAPEC v3.9 ma CAPEC tu lien ket toi technique `tid` (Taxonomy_Mapping ATTACK), theo so thu tu."""
+    """CAPEC entries whose own Taxonomy_Mapping names the technique, ordered by number."""
     return sorted((c for c in _capec().values() if tid in c["attack"]), key=lambda c: int(c["id"].split("-")[1]))
 
 
-# ----------------------------------------------------------------------------------------------
 def clip_sentences(text, max_words=120):
-    """Cat o ranh gioi cau, toi da max_words tu; ket qua van la chuoi con nguyen van cua text."""
+    """First sentences of a text, at most max_words words; the result is still verbatim."""
     sents = re.split(r"(?<=[.!?])\s+", C.normalize(text))
     out, n = [], 0
     for s in sents:

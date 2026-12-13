@@ -1,1 +1,1 @@
-"""Chang A: evidence cua mot alert (build.py) va bundle gui len Kaggle (bundle.py)."""
+"""Evidence of one alert: attribution, lookup, contrast table, knowledge passages and images."""

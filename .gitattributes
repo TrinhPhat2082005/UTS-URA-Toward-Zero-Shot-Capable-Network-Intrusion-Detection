@@ -1,0 +1,4 @@
+# Line ends stay LF: the knowledge base locks files by sha256.
+* text=auto eol=lf
+*.png binary
+*.pdf binary

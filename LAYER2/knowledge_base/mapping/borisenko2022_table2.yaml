@@ -1,9 +1,7 @@
-# KHOA DUY NHAT CUA KB: nhan CSE-CIC-IDS2018 -> tactic / technique / sub-technique ATT&CK, chep NGUYEN VAN Table II
-# cua Borisenko et al. 2022 (nguon `borisenko-2022`, PDF da khoa sha256). Khong co quyet dinh nao cua tac gia:
-#   - `row.quote` la dong cua Table II nhu pypdf trich tu PDF (validate.py kiem nguyen van trong PDF);
-#   - moi ID trong `entries` phai xuat hien trong `row.quote` (validate.py kiem);
-#   - `label` la ten nhan trong CSV cua dataset (cot Label_Text); `paper_name` la ten trong paper.
-# Technique ma KB dung cho mot entry = sub_technique neu co, nguoc lai technique.
+# CSE-CIC-IDS2018 label -> ATT&CK tactic, technique and sub-technique: Table II of Borisenko et al. 2022, unchanged.
+#   row.quote    the row as pypdf extracts it from the PDF
+#   entries      every id must appear in row.quote; an entry stands for its sub-technique if it has one
+#   label        label in the CSV files of the dataset; paper_name is the name used in Table II
 
 source: {src: borisenko-2022, locator: "Table II. Comparison of CSE-CIC-IDS2018 dataset attacks and MITRE ATT&CK matrix"}
 

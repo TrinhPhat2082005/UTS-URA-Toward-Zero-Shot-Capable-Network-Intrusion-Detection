@@ -1,13 +1,9 @@
-"""
-Do latency tung chang cua MOT sample (time.perf_counter, don vi giay).
+"""Wall-clock time of each stage of one sample, in seconds (time.perf_counter).
 
     t = StageTimer()
     with t("layer1"):
         ...
-    t.as_dict()   # {"layer1": 0.0123, ...} theo thu tu chay; goi lai cung ten thi cong don
-
-GPU: chang co CUDA (VLM) phai goi torch.cuda.synchronize() truoc khi thoat khoi `with` de do dung;
-vlm/runner.py da do rieng thoi gian generate nen pipeline dung so do.
+    t.as_dict()      # {"layer1": 0.0123}; a repeated stage name accumulates
 """
 from __future__ import annotations
 
@@ -26,9 +22,6 @@ class StageTimer:
             yield
         finally:
             self.times[stage] = self.times.get(stage, 0.0) + (time.perf_counter() - t0)
-
-    def add(self, stage, seconds):
-        self.times[stage] = self.times.get(stage, 0.0) + float(seconds)
 
     def as_dict(self):
         return dict(self.times)

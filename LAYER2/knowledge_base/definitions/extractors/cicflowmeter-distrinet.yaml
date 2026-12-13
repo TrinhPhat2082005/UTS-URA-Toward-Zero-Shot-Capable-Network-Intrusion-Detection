@@ -1,12 +1,9 @@
-# H1 cho bo trich xuat cua ban CSE-CIC-IDS2018 da sua: fork CICFlowMeter cua DistriNet @13a061520b
-# (nguon `cicflowmeter-distrinet`). Khoa theo bo trich xuat, khong theo dataset hay nhan.
+# H1 of the corrected release: the 83 columns of the DistriNet fork of CICFlowMeter at 13a061520b (`cicflowmeter-distrinet`).
 #
-# Moi cot trong `columns`:
-#   - neu cot nam trong `defined`: dinh nghia viet tu ma nguon cua fork (ReadMe khong co dong cho cot nay, hoac
-#     gia tri ma fork tinh khac cau ReadMe). Chi mo ta cot do tinh gi; khong nhan xet ve loi hay chat luong du lieu.
-#   - nguoc lai: cau ReadMe CICFlowMeter (nguon `cicflowmeter-readme`), noi qua ten cot trong FlowFeature.java
-#     @master (definitions/feature_names.yaml, code_master); ten cot phai co trong FlowFeature.java cua fork.
-# group / discrete: phan loai cua tac gia (gom nhom, bang doi chieu C), khong gui VLM.
+#   column in `defined`   definition written from the code of the fork: the ReadMe has no sentence for it, or the fork computes
+#                         something else
+#   other columns         sentence of the CICFlowMeter ReadMe, matched by the column name in FlowFeature.java
+# `groups` and `discrete` are set by hand for the contrast table and are not sent to the VLM.
 
 extractor: cicflowmeter-distrinet
 pid_prefix: H1-DN-
@@ -27,14 +24,13 @@ columns: [Dst Port, Protocol, Flow Duration, Total Fwd Packet, Total Bwd packets
 
 discrete: [Dst Port, Protocol, FWD Init Win Bytes, Bwd Init Win Bytes, ICMP Code, ICMP Type]
 
-# gia tri giao thuc IANA ma fork ghi vao cot Protocol (ProtocolEnum: ICMP(1), TCP(6), UDP(17); DEFAULT(0) = giao thuc
-# khac, khong phai so IANA 0). Trich dan: muc Protocol trong `defined`. part_protocol.py chi sinh H2-PROTO cho cac so nay.
+# IANA protocol numbers the fork writes (ProtocolEnum: ICMP 1, TCP 6, UDP 17; DEFAULT 0 is any other protocol).
 protocol_iana_values: [1, 6, 17]
 
-# nhom cua cac cot khong co trong feature_names.yaml
+# groups of the columns that are not in feature_names.yaml
 groups: {Fwd RST Flags: flag, Bwd RST Flags: flag, ICMP Code: protocol, ICMP Type: protocol, Total TCP Flow Time: time}
 
-# cot co -> co TCP ma cot do chua. Fork ghi moi bo dem theo dung ten (BasicFlow.java, dump //52..//59).
+# flag column -> TCP flag; the fork writes every counter under its own name (BasicFlow.java, //52 to //59)
 flag_columns: {FIN Flag Count: FIN, SYN Flag Count: SYN, RST Flag Count: RST, PSH Flag Count: PSH, ACK Flag Count: ACK,
   URG Flag Count: URG, CWR Flag Count: CWR, ECE Flag Count: ECE, Fwd PSH Flags: PSH, Bwd PSH Flags: PSH,
   Fwd URG Flags: URG, Bwd URG Flags: URG, Fwd RST Flags: RST, Bwd RST Flags: RST}
@@ -268,7 +264,7 @@ defined:
       - {src: cicflowmeter-distrinet, locator: "PacketReader.java, TCP branch", quote: 'packetInfo.setPayloadBytes(tcp.getPayloadLength());'}
       - {src: cicflowmeter-distrinet, locator: "PacketReader.java, UDP branch", quote: 'packetInfo.setPayloadBytes(udp.getPayloadLength());'}
 
-# Chieu forward/backward cua fork (thay H1-DIRECTION cua ReadMe trong profile nay): part_feature_dn.py sinh H1-DN-DIRECTION.
+# Forward and backward as decided by the code of the fork (passage H1-DN-DIRECTION).
 direction:
   text: "Forward is the direction from the flow's source to its destination, backward the reverse. The source is the sender of the flow's first packet, except for a TCP flow that the extractor opens to continue an earlier flow of the same connection (the earlier flow reached the flow timeout, or had terminated and the new packet carries both SYN and ACK): that flow keeps the earlier flow's source and destination, so its first packet can be sent in the backward direction."
   support:
