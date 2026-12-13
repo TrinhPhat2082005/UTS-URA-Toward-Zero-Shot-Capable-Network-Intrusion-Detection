@@ -110,10 +110,17 @@ def rating_of(answer):
 def extract_claims(judge, report):
     answer = judge.ask(P.CLAIM_EXTRACTION_SYSTEM_PROMPT,
                        P.CLAIM_EXTRACTION_USER_PROMPT.format(question=QUESTION, answer=report))
+    # Gemini sometimes groups the claims by sentence, [{"sentence": ..., "statements": [...]}, ...], instead of the
+    # requested {"statements": [...]}; both forms are read here.
+    if isinstance(answer, list) and all(isinstance(a, dict) and isinstance(a.get("statements"), list) for a in answer):
+        answer = [c for a in answer for c in a["statements"]]
     claims = [c.get("statement", c.get("claim", c.get("text", ""))) if isinstance(c, dict) else str(c)
               for c in items_of(answer, "statements", "claims", "assertions", "evaluations")]
     claims = [re.sub(r"^[-*\d.]+\s*", "", c.strip()).strip() for c in claims]
-    return [c for c in claims if len(c) > 3] or split_into_sentences(report)
+    claims = [c for c in claims if len(c) > 3]
+    if not claims:                                          # never score sentences in place of claims: the report is judged again
+        raise ValueError("no claims in the answer of the judge")
+    return claims
 
 
 def rate(judge, assertions, contexts, images, kind):
